@@ -35,10 +35,18 @@ type Known interface {
 func Reconcile(st *model.State, known Known, now time.Time) {
 	for _, s := range st.Services {
 		fresh := map[string]bool{} // alertes signalées depuis l'ajout du service
-		for _, in := range known.For(s) {
-			id := attach(st, s, in, now)
-			if in.NewSince(s.Since) {
-				fresh[id] = true
+		incidents := known.For(s)
+		// Les fuites anciennes d'abord : quand une base publie aujourd'hui une
+		// fuite connue ailleurs depuis des années, elle rejoint l'alerte ancienne.
+		for _, old := range []bool{true, false} {
+			for _, in := range incidents {
+				if isPast(in, s.Since) != old {
+					continue
+				}
+				id := attach(st, s, in, now)
+				if in.NewSince(s.Since) {
+					fresh[id] = true
+				}
 			}
 		}
 		for i := range st.Alerts {

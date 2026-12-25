@@ -42,6 +42,10 @@ func TestBasesStructurees(t *testing.T) {
 		{"mot courant sans domaine", service("Next", "next.co.uk"), model.Incident{Title: "Next"}, false},
 		{"rien en commun", service("Netflix", "netflix.com"), model.Incident{Title: "LinkedIn", Domain: "linkedin.com"}, false},
 		{"suffixe en deux parties", service("Tesco", "tesco.co.uk"), model.Incident{Title: "Argos", Domain: "argos.co.uk"}, false},
+		{"filiale d'un autre pays", service("Sephora", "sephora.fr"), model.Incident{Title: "Sephora", Domain: "sephora.com.au"}, false},
+		{"société au nom plus long", service("La Poste", "laposte.fr"), model.Incident{Title: "LaPoste", Domain: "lapostemobile.fr"}, false},
+		{"site mondial de la marque", service("Intersport", "intersport.fr"), model.Incident{Title: "Intersport", Domain: "intersport.com"}, true},
+		{"adresse approximative dans la base", service("Cultura", "cultura.com"), model.Incident{Title: "Cultura", Domain: "cultura.co"}, true},
 	}
 	for _, k := range cases {
 		k.in.Kind = model.KindDatabase
@@ -64,7 +68,7 @@ func TestObservatoires(t *testing.T) {
 		{service("Free", "free.fr"), "Association Free Fight Lyon", false},
 		{service("SFR", "sfr.fr"), "SFR : fuite de données clients", true},
 		{service("Orange", "orange.fr"), "Fuite de données chez Orange", true},
-		{service("Orange", "orange.fr"), "Mairie d'Orange-les-Bains", true}, // indécidable : mieux vaut prévenir
+		{service("Orange", "orange.fr"), "Mairie d'Orange-les-Bains", false},
 		{service("But", "but.fr"), "BUT", true},
 		{service("La Redoute", "laredoute.fr"), "La Redoute", true},
 		{service("Crédit Agricole", "credit-agricole.fr"), "Crédit Agricole Assurances", true},
@@ -72,6 +76,35 @@ func TestObservatoires(t *testing.T) {
 		{service("Boulanger", "boulanger.com"), "Fédération des artisans boulangers", false},
 		{service("Mondial Relay", "mondialrelay.fr"), "Mondial Relay (2e fuite)", true},
 		{service("Ma banque", "boursobank.com"), "Ma banque en ligne", false},
+
+		// Plusieurs victimes, ou une marque et son groupe.
+		{service("Viamedis", "viamedis.net"), "Almerys, Viamedis", true},
+		{service("OkCupid", "okcupid.com"), "Match Group (Hinge, OkCupid)", true},
+		{service("SFR", "sfr.fr"), "RED by SFR", true},
+		{service("Booking", "booking.com"), "Booking", true},
+		{service("Carrefour", "carrefour.fr"), "Carrefour Mobile", true},
+		{service("Canal+", "canalplus.com"), "Canal +", true},
+
+		// Un mot courant ne suffit pas quand il fait partie d'un autre nom.
+		{service("Casino", "casino.fr"), "Casino de Paris", false},
+		{service("Action", "action.com"), "Action Logement", false},
+		{service("Nature", "nature.com"), "Nature et découvertes", false},
+		{service("Kick", "kick.com"), "Fédération de Kick Boxing", false},
+		{service("France TV", "france.tv"), "France TV", true},
+		{service("France TV", "france.tv"), "Banque de France", false},
+		{service("Cash App", "cash.app"), "Easy Cash", false},
+
+		// Fédérations aux noms voisins.
+		{service("FFT", "fft.fr"), "Fédération Française de Tennis", true},
+		{service("FFT", "fft.fr"), "Fédération Française de Tennis de Table", false},
+		{service("FFTT", "fftt.com"), "Fédération Française de Tennis de Table", true},
+		{service("FFME", "ffme.fr"), "Fédération Française de la montagne et de l’escalade", true},
+
+		// Filiale d'un autre pays.
+		{service("KFC", "kfc.fr"), "KFC", true},
+		{service("KFC", "kfc.fr"), "KFC Corée du Sud", false},
+		{service("Orange", "orange.fr"), "Orange Belgique", false},
+		{service("Orange", "orange.be"), "Orange Belgique", true},
 	}
 	for _, k := range cases {
 		in := model.Incident{Kind: model.KindTracker, Lang: "fr", Title: k.title}
@@ -121,7 +154,10 @@ func TestPresse(t *testing.T) {
 		{service("SFR", "sfr.fr"), "SFR et RED : une fuite de données", true},
 		{service("Boulanger", "boulanger.com"), "Cultura, Boulanger, Truffaut : vague de fuites de données", true},
 		{orange, "Une fuite de données chez un sous-traitant touche EDF, Orange et Air France", true},
-		{orange, "Orange Belgium discloses data breach impacting 850,000 customers", true},
+		{orange, "Orange Belgium discloses data breach impacting 850,000 customers", false},
+		{service("Orange", "orange.be"), "Orange Belgium discloses data breach impacting 850,000 customers", true},
+		{service("KFC", "kfc.com"), "KFC Japan warns customers of data breach", false},
+		{service("Toyota", "toyota.fr"), "Toyota France : des données volées par un pirate", true},
 		{service("Leclerc", "e.leclerc"), "Auchan touché par une fuite de données, Leclerc et Carrefour épargnés", false},
 		{service("Zoom", "zoom.us"), "Zoom sur les fuites de données en France", false},
 		{service("Next", "next.co.uk"), "Next.js flaw exploited to breach servers", false},
@@ -129,6 +165,18 @@ func TestPresse(t *testing.T) {
 		{service("ING", "ing.com"), "Hackers are leaking and selling data", false},
 		{service("Le Monde", "lemonde.fr"), "Une fuite de données touche le monde entier", false},
 		{service("Mairie de Lyon", "lyon.fr"), "Cyberattaque à la mairie de Lyon", true},
+
+		{service("Leboncoin", "leboncoin.fr"), "Leboncoin : pourquoi il faut changer votre mot de passe", true},
+		{service("Telegram", "telegram.org"), "Telegram : 7 millions de données sur les cadeaux échangés", true},
+		{service("Booking", "booking.com"), "Booking.com : alerte sur des données d’identité", true},
+		{service("Amendes", "amendes.gouv.fr"), "Amendes.gouv.fr : des milliers de dossiers dans la nature", true},
+		{service("Crédit Mutuel", "creditmutuel.fr"), "Trois mises en examen après le piratage du Crédit Mutuel", false},
+		{service("Action", "action.com"), "Fuite de données chez Action Logement", false},
+		{service("Action", "action.com"), "Fuite de données chez Action : les clients alertés", true},
+		{service("France TV", "france.tv"), "Cyberattaque contre France Travail : des données volées", false},
+		{service("Dell", "dell.com"), "Attackers exploit Dell flaw in ransomware attacks", false},
+		{service("Dell", "dell.com"), "Dell confirms data breach after files are stolen", true},
+		{service("Start", "start.io"), "Phishing attacks start after data breach", false},
 	}
 	for _, k := range cases {
 		lang := "en"

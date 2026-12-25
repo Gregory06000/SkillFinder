@@ -1,7 +1,9 @@
 package match
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -11,8 +13,9 @@ import (
 	"vigifuite/internal/text"
 )
 
-// maxWords est le nombre maximal de mots d'un nom de service.
-const maxWords = 5
+// maxWords est le nombre maximal de mots d'un nom de service, comme « Fédération
+// française de la montagne et de l'escalade ».
+const maxWords = 10
 
 // Index range les fuites connues pour retrouver rapidement celles qui
 // concernent un service.
@@ -40,7 +43,7 @@ func NewIndex(incidents []model.Incident) *Index {
 		ws := split(in.Title)
 		if in.Kind == model.KindDatabase {
 			// Le titre d'une base est le nom de la victime : on le compare en entier.
-			if c := compact(in.Title); c != "" {
+			if c := text.Compact(in.Title); c != "" {
 				x.byName[c] = append(x.byName[c], mention{incident: i, raw: in.Title, end: len(in.Title), first: true})
 			}
 			continue
@@ -48,6 +51,9 @@ func NewIndex(incidents []model.Incident) *Index {
 		for a := range ws {
 			key := ""
 			for b := a; b < len(ws) && b < a+maxWords; b++ {
+				if b > a && strings.ContainsAny(in.Title[ws[b-1].end:ws[b].start], ",;:()") {
+					break // un nom ne franchit pas une ponctuation
+				}
 				key += ws[b].norm
 				x.byName[key] = append(x.byName[key], mention{i, in.Title[ws[a].start:ws[b].end], ws[a].start, ws[b].end, a == 0})
 			}
@@ -89,7 +95,7 @@ func (x *Index) Find(t Target) []model.Incident {
 	}
 	for _, n := range t.names {
 		for _, m := range x.byName[n.compact] {
-			if !found[m.incident] && n.concerned(x.incidents[m.incident], m) {
+			if in := x.incidents[m.incident]; !found[m.incident] && !t.elsewhere(in, m) && !t.namesake(in, n) && n.concerned(in, m) {
 				found[m.incident] = true
 			}
 		}
@@ -108,37 +114,130 @@ func (x *Index) Find(t Target) []model.Incident {
 	return out
 }
 
+// elsewhere écarte la filiale d'un autre pays : une fuite chez « KFC Japan » ne
+// touche pas les clients français de KFC.
+func (t Target) elsewhere(in model.Incident, m mention) bool {
+	if in.Kind == model.KindDatabase {
+		return false
+	}
+	ws := split(in.Title[m.end:])
+	for n := min(3, len(ws)); n > 0; n-- {
+		key := ""
+		for _, w := range ws[:n] {
+			key += w.norm
+		}
+		code, known := countries[key]
+		if !known || !isCapitalized(in.Title[m.end:m.end+ws[n-1].end]) || len(key) == 2 && !isUpper(ws[0].raw) {
+			continue
+		}
+		if strings.Trim(in.Title[m.end:m.end+ws[0].start], " -") != "" {
+			return false // le pays appartient à la suite de la phrase
+		}
+		return code != t.country && !(code == "fr" && t.country == "")
+	}
+	return false
+}
+
+// namesake écarte un site qui porte le même nom sans être celui du service : celui
+// d'un autre pays (sephora.com.au pour sephora.fr) ou d'une autre société
+// (lapostemobile.fr pour laposte.fr). Sans certitude, la fuite est gardée.
+func (t Target) namesake(in model.Incident, n name) bool {
+	if in.Domain == "" || len(t.domains) == 0 {
+		return false
+	}
+	if c := country(in.Domain); c != "" && t.country != "" && c != t.country {
+		return true
+	}
+	label := text.Compact(mainLabel(in.Domain))
+	return label != n.compact && strings.HasPrefix(label, n.compact)
+}
+
 // concerned décide si une mention désigne bien le service, et en victime.
 func (n name) concerned(in model.Incident, m mention) bool {
-	if in.Kind == model.KindDatabase {
+	if strings.HasPrefix(n.compact, "federationfrancaise") && discipline.MatchString(text.Fold(in.Title[m.end:])) {
+		return false // « … de tennis » n'est pas « … de tennis de table »
+	}
+	switch in.Kind {
+	case model.KindDatabase:
 		// Sans domaine commun, seul un nom sans ambiguïté suffit.
 		return !n.everyday && !n.acronym
+	case model.KindTracker:
+		// Le titre est le nom de la victime, dans n'importe quelle casse.
+		if whole(in.Title, m) {
+			return true
+		}
 	}
 	if n.acronym && !isUpper(m.raw) || n.everyday && !isCapitalized(m.raw) {
 		return false
 	}
 	if in.Kind == model.KindTracker {
-		return !n.everyday || m.first || n.victim(in.Title, m)
+		return !n.everyday || leak.MatchString(text.Fold(in.Title)) && n.victim(in, m)
 	}
-
-	// Presse : l'article doit parler d'une fuite récente.
-	title := text.Fold(in.Title)
-	if aftermath.MatchString(title) || !(leak.MatchString(title) || strongLeak.MatchString(text.Fold(in.Summary))) {
-		return false
-	}
-	if n.everyday || n.cited {
-		return n.victim(in.Title, m)
-	}
-	return true
+	return AboutLeak(in) && (!n.everyday && !n.cited || n.victim(in, m))
 }
 
-var (
-	leak = regexp.MustCompile(`\bfuites?\b|dans la nature|\bvols? de donnees|donnees (?:[\w'-]+ ){0,4}(?:volees?|derobees?|exposees?|compromises?|en vente|en fuite|personnelles)|\bviolations? de donnees|\bpirat(?:e|es|age|ages|ee|ees)\b|\bhack(?:e|es|ee|ees|ed|s|ers)?\b|cyber.?attaques?|\bintrusions?\b|rancongiciel|ransomware|\b(?:data )?breach(?:es|ed)?\b|\bleak(?:s|ed|ing)?\b|\bstolen\b|\bstole\b|\bdata theft\b|\bcyber.?attacks?\b|\bexposed\b|\bexposes\b|\bcompromised\b|\bhacking\b`)
+// discipline repère la suite d'un nom de fédération : « de table », « à l'arc ».
+var discipline = regexp.MustCompile(`^ (?:de |d'|a |sur )`)
 
-	strongLeak = regexp.MustCompile(`fuites? de donnees|violation de donnees|vol de donnees|donnees (?:[\w'-]+ ){0,4}(?:volees|derobees|compromises|ont fuite)|data breach|data leak|stolen data|(?:data|information|records) (?:was|were|has been|have been) (?:stolen|exposed|leaked|compromised)`)
+var (
+	edgeBefore = regexp.MustCompile(`(?:^|[,;:/(\[|–—]|\s-|\b(?:by|via|chez|groupe|group|societe|enseignes?|magasins?|site|banque|operateur|application))\s*$`)
+	edgeAfter  = regexp.MustCompile(`^(?:$|[,;:/()\]|–—]|-\s|(?:by|via)\b)`)
+)
+
+// whole indique si une mention occupe à elle seule une partie du titre d'un
+// observatoire : « Casino », « Carrefour Mobile » ou « Match Group (Hinge,
+// OkCupid) », mais pas « Casino de Paris ».
+func whole(title string, m mention) bool {
+	after := strings.TrimSpace(text.Fold(title[m.end:]))
+	for !edgeAfter.MatchString(after) {
+		next, rest, _ := strings.Cut(after, " ")
+		if !qualifiers[strings.Trim(next, ",;:.")] {
+			return false
+		}
+		if strings.ContainsAny(next, ",;:") {
+			break
+		}
+		after = strings.TrimSpace(rest)
+	}
+	return edgeBefore.MatchString(text.Fold(title[:m.start]))
+}
+
+// continued repère un nom propre plus long que celui du service : « Action
+// Logement » n'est pas Action. Dans un titre anglais où chaque mot prend une
+// majuscule, rien ne permet de le savoir.
+func continued(in model.Incident, m mention) bool {
+	next := nextProper.FindStringSubmatch(in.Title[m.end:])
+	return next != nil && !qualifiers[text.Fold(next[1])] && (in.Lang == "fr" || !titleCase(in.Title))
+}
+
+var nextProper = regexp.MustCompile(`^[ -](\p{Lu}[\p{L}\p{Nd}]*)`)
+
+// titleCase indique si la plupart des mots d'un titre portent une majuscule.
+func titleCase(title string) bool {
+	upper, long := 0, 0
+	for i, w := range split(title) {
+		if i > 0 && len(w.raw) > 3 {
+			long++
+			if isCapitalized(w.raw) {
+				upper++
+			}
+		}
+	}
+	return upper*3 > long*2
+}
+
+// qualifier reconnaît un mot qui prolonge le nom d'une entreprise.
+var qualifier = `(?:\s+(?:` + strings.Join(slices.Sorted(maps.Keys(qualifiers)), "|") + `)\b)?`
+
+var (
+	// leak reconnaît une fuite ou un piratage dans un titre de presse.
+	leak = regexp.MustCompile(`\bfuites?\b|dans la nature|(?:millions?|milliers|000) (?:de |d.)(?:donnees|enregistrements|fiches)|\bvols? de donnees|donnees (?:[\w'-]+ ){0,4}(?:volees?|derobees?|exposees?|compromises?|revendiquees?|en vente|en fuite|personnelles|d'identite)|\bviolations? de donnees|changer (?:de|votre|vos|son|ses|leurs?) mots? de passe|\bpirat(?:e|es|age|ages|ee|ees)\b|\bhack(?:e|es|ee|ees|ed|s)?\b|cyber.?attaques?|\bintrusions?\b|rancongiciel|ransomware|\b(?:data )?breach(?:es|ed)?\b|\bleak(?:s|ed|ing)?\b|\bstolen\b|\bstole\b|\bsteal(?:s|ing)?\b|\bdata theft\b|\bcyber.?attacks?\b|\bexposed\b|\bexposes\b|\bcompromised\b|\bhacking\b|\bresets? (?:\w+ ){0,3}passwords?`)
+
+	// strongLeak le reconnaît dans un résumé, où les mots du piratage sont partout.
+	strongLeak = regexp.MustCompile(`\bfuites?\b|violations? de donnees|vols? de donnees|annonces? cybercriminelles?|donnees (?:[\w'-]+ ){0,4}(?:volees|derobees|compromises|exposees|personnelles)|data (?:breach|leak|theft)|stolen data|(?:data|information|records) (?:was|were|has been|have been) (?:stolen|exposed|leaked|compromised)`)
 
 	// aftermath repère les suites judiciaires d'une fuite déjà ancienne.
-	aftermath = regexp.MustCompile(`\bamendes?\b|\bcondamn|\bsanction|\bproces\b|\barret(?:e|es|ee|ation|ations)\b|\binterpell|garde a vue|\bindemnis|action de groupe|\blawsuits?\b|\bsettle(?:s|d|ment|ments)?\b|\bfined?\b|\barrest(?:s|ed)?\b|\bsentenced\b|pleads? guilty|\bpleaded\b|class action|\bextradit|\bjailed\b|\bindicted\b|\bone year (?:after|later)\b|\bun an apres\b`)
+	aftermath = regexp.MustCompile(`\bamende\b|\bamendes (?:record|administratives?|de|pour|contre|infligees)\b|\bcondamn|\bsanction|\bproces\b|\barret(?:e|es|ee|ation|ations)\b|\binterpell|garde a vue|\bmis(?:es?)? en examen|\binculpe|\bprison\b|\bindemnis|action de groupe|\blawsuits?\b|\bsettle(?:s|d|ment|ments)?\b|\bfined?\b|\barrest(?:s|ed)?\b|\bsentenced\b|pleads? guilty|\bpleaded\b|class action|\bextradit|\bjailed\b|\bindicted\b|\bcharged (?:with|over|for|in)\b|\bone year (?:after|later)\b|\bun an apres\b`)
 
 	// Contextes qui désignent une victime. Les textes sont sans accents.
 	beforeVictim = regexp.MustCompile(`(?:\b(?:stolen|leaked|chez|contre|cible|touche|frappe|vise|pirate|affecte|paralyse|concerne|de|du|des|d.)|\b(?:clients?|abonnes?|utilisateurs?|adherents?|membres?|donnees|comptes?|operateur|enseigne|groupe|distributeur|chaine|marque|societe|entreprise|banque|journal|magazine|editeur|site)(?: d[eu]s?| d.)?|\b(?:breach|hack|attack|leak|theft|incident|hackers?|ransomware|cyberattack) (?:at|of|on|hits?|against|from|breach|target)|\b(?:stolen|leaked|taken|data) from|\bhits?|\b(?:retailer|bank|isp|operator|carrier|company|giant|platform|app|chain|firm|provider|maker|service))\s*$`)
@@ -164,12 +263,13 @@ var (
 	speaker = regexp.MustCompile(`^\s*(?:,[^,]{1,60},)?\s*(?:alerte|annonce|previent|informe|notifie|avertit|prend la parole|says?|warns?|notifies|alerts?)\b`)
 )
 
-// qualifier est un mot qui prolonge le nom d'une entreprise : « Orange Belgium ».
-const qualifier = `(?:\s+(?:group|groupe|france|belgium|belgique|bank|banque|mobile|telecom|energie|assurances?|store|stores))?`
-
 // victim indique si le contexte d'une mention désigne la victime d'une fuite.
-func (n name) victim(title string, m mention) bool {
+func (n name) victim(in model.Incident, m mention) bool {
+	title := in.Title
 	before, after := text.Fold(title[:m.start]), text.Fold(title[m.end:])
+	if n.everyday && continued(in, m) {
+		return false
+	}
 	if afterVictim.MatchString(after) || nounVictim.MatchString(after) && !adjectives[n.compact] {
 		return true
 	}
@@ -230,7 +330,9 @@ func isCapitalized(s string) bool {
 	return true
 }
 
-// AboutLeak indique si un article de presse parle bien d'une fuite de données.
+// AboutLeak indique si un article de presse annonce une fuite, et non ses suites
+// judiciaires ou un autre sujet.
 func AboutLeak(in model.Incident) bool {
-	return massLeak.MatchString(text.Fold(in.Title)) || strongLeak.MatchString(text.Fold(in.Summary))
+	title := text.Fold(in.Title)
+	return !aftermath.MatchString(title) && (leak.MatchString(title) || strongLeak.MatchString(text.Fold(in.Summary)))
 }

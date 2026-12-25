@@ -19,15 +19,16 @@ var embedded []byte
 type Catalog struct {
 	data     Dataset
 	byDomain map[string][]int // domaine → fiches
-	byName   map[string][]int // nom normalisé → fiches
+	byName   map[string][]int // nom compact → fiches
 	search   []candidate
 }
 
 type candidate struct {
-	name   string
-	domain string
-	folded string
-	fame   int // notoriété : nombre de bases qui connaissent le service
+	name    string
+	domain  string
+	folded  string
+	compact string
+	fame    int // notoriété : nombre de bases qui connaissent le service
 }
 
 // Profile rassemble ce que toutes les bases savent d'un service.
@@ -83,7 +84,8 @@ func New(ds Dataset) *Catalog {
 			}
 		}
 		for _, n := range append([]string{r.Name}, r.Aliases...) {
-			c.byName[text.Fold(n)] = append(c.byName[text.Fold(n)], i)
+			key := text.Compact(n)
+			c.byName[key] = append(c.byName[key], i)
 		}
 	}
 	// Les fiches sont rangées par priorité (complément français, 2FA Directory,
@@ -94,7 +96,7 @@ func New(ds Dataset) *Catalog {
 		}
 		seenDomain[r.Domains[0]], seenName[text.Fold(r.Name)] = true, true
 		for _, n := range append([]string{r.Name}, r.Aliases...) {
-			c.search = append(c.search, candidate{r.Name, r.Domains[0], text.Fold(n), fame[r.Domains[0]]})
+			c.search = append(c.search, candidate{r.Name, r.Domains[0], text.Fold(n), text.Compact(n), fame[r.Domains[0]]})
 		}
 	}
 	return c
@@ -137,7 +139,7 @@ func (c *Catalog) Find(domain, name string) Profile {
 			}
 		}
 	} else {
-		picked = c.mostSpecific(c.byName[text.Fold(name)])
+		picked = c.mostSpecific(c.byName[text.Compact(name)])
 	}
 
 	seenName, seenDomain := map[string]bool{}, map[string]bool{}
@@ -214,8 +216,8 @@ func (c *Catalog) mostSpecific(indexes []int) []Record {
 
 // Search propose des services dont le nom ou le domaine correspond à la saisie.
 func (c *Catalog) Search(query string, limit int) []Suggestion {
-	q := strings.TrimSpace(text.Fold(query))
-	if q == "" {
+	q, short := strings.TrimSpace(text.Fold(query)), text.Compact(query)
+	if short == "" {
 		return nil
 	}
 	type hit struct {
@@ -226,9 +228,9 @@ func (c *Catalog) Search(query string, limit int) []Suggestion {
 	for _, s := range c.search {
 		score := -1
 		switch {
-		case s.folded == q || s.domain == q:
+		case s.compact == short || s.domain == q:
 			score = 0
-		case strings.HasPrefix(s.folded, q):
+		case strings.HasPrefix(s.folded, q) || len(short) >= 4 && strings.HasPrefix(s.compact, short):
 			score = 1
 		case strings.HasPrefix(s.domain, q):
 			score = 2

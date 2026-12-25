@@ -20,8 +20,7 @@ var byID = func() map[string]Class {
 
 // key rapproche les variantes d'écriture : casse, apostrophes, pluriel.
 func key(id string) string {
-	id = strings.NewReplacer("’", "'", "‘", "'").Replace(text.OneLine(text.Fold(id)))
-	return strings.TrimSuffix(id, "s")
+	return strings.TrimSuffix(text.OneLine(text.Fold(id)), "s")
 }
 
 // Lookup décrit un type de données. Un type inconnu garde son nom d'origine et

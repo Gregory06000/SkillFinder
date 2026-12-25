@@ -101,6 +101,17 @@ func TestFuiteRecenteAvantLAjout(t *testing.T) {
 	check(t, len(Pending(st)), 1, "et notifiée")
 }
 
+// Une base peut publier aujourd'hui une fuite connue ailleurs depuis dix ans.
+func TestFuiteAncienneRepubliee(t *testing.T) {
+	st := state(t, shop)
+	again := breach("Boutique-2016", on(-3790), on(-5), "Passwords")
+	again.Source = "xposedornot"
+	Reconcile(st, published{again, breach("Boutique", on(-3780), on(-3700), "Passwords")}, on(0))
+	check(t, len(st.Alerts), 1, "les deux bases décrivent la même fuite")
+	check(t, st.Alerts[0].Past, true, "elle est ancienne")
+	check(t, len(Pending(st)), 0, "et ne déclenche pas de notification")
+}
+
 func TestFuiteAncienneAggravee(t *testing.T) {
 	st := state(t, shop)
 	known := published{tracker("bonjourlafuite", "x", on(-60), "Passwords")}
@@ -133,7 +144,7 @@ func TestNouvelleFuiteSuivieJusquAuBout(t *testing.T) {
 	check(t, len(Pending(st)), 1, "la gravité a augmenté : nouvelle notification")
 
 	// D'autres articles n'apportent rien de neuf.
-	known = append(known, press("article 2", on(8)), tracker("fuitesinfos", "f", on(9), "Names"))
+	known = append(known, press("article 2", on(8)), tracker("observatoire", "f", on(9), "Names"))
 	Reconcile(st, known, on(9))
 	check(t, len(st.Alerts), 1, "toujours la même alerte")
 	check(t, len(Pending(st)), 0, "pas de notification répétée")
@@ -168,8 +179,8 @@ func TestNouvelleFuiteSuivieJusquAuBout(t *testing.T) {
 func TestFuitesDistinctes(t *testing.T) {
 	st := state(t, shop)
 	known := published{
-		tracker("bonjourlafuite", "1", on(2), "Names"), tracker("fuitesinfos", "1", on(3), "Names"),
-		tracker("bonjourlafuite", "2", on(17), "Names"), tracker("fuitesinfos", "2", on(18), "Names"),
+		tracker("bonjourlafuite", "1", on(2), "Names"), tracker("observatoire", "1", on(3), "Names"),
+		tracker("bonjourlafuite", "2", on(17), "Names"), tracker("observatoire", "2", on(18), "Names"),
 	}
 	Reconcile(st, known, on(20))
 	check(t, len(st.Alerts), 2, "deux fuites rapprochées restent distinctes")

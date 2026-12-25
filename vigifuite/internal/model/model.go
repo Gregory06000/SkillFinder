@@ -41,7 +41,7 @@ const (
 	TrustClaimed   Trust = iota + 1 // revendiquée par des pirates, non confirmée
 	TrustReported                   // évoquée par la presse spécialisée
 	TrustListed                     // recensée par un observatoire des fuites
-	TrustConfirmed                  // données examinées et authentifiées
+	TrustConfirmed                  // reconnue par la victime, ou données authentifiées
 )
 
 // Label renvoie le degré de fiabilité en français.

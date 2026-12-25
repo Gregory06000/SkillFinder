@@ -1,5 +1,6 @@
-// checklinks ouvre chaque lien du complément français et signale les pages
-// disparues. Lancement, depuis la racine du projet : go run ./tools/checklinks
+// checklinks vérifie que chaque site du complément français existe, ouvre chacun
+// de ses liens et signale ce qui a disparu. Lancement, depuis la racine du
+// projet : go run ./tools/checklinks
 //
 // Les autres liens viennent de bases publiques qui ont leurs propres contrôles.
 package main
@@ -7,7 +8,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
 	"os"
 	"sync"
 	"time"
@@ -25,7 +28,7 @@ func main() {
 		os.Exit(1)
 	}
 	if dead > 0 {
-		fmt.Fprintf(os.Stderr, "%d page(s) disparue(s) : corrigez %s puis relancez tools/gencatalog\n", dead, file)
+		fmt.Fprintf(os.Stderr, "%d site(s) ou page(s) introuvable(s) : corrigez %s puis relancez tools/gencatalog\n", dead, file)
 		os.Exit(1)
 	}
 }
@@ -39,8 +42,11 @@ func run() (dead int, err error) {
 	if err := json.Unmarshal(raw, &records); err != nil {
 		return 0, fmt.Errorf("%s : %w", file, err)
 	}
-	urls := map[string]string{} // lien → service
+	sites, urls := map[string]string{}, map[string]string{} // domaine ou lien → service
 	for _, r := range records {
+		for _, d := range r.Domains {
+			sites[d] = r.Name
+		}
 		found := []string{r.Password}
 		if r.TwoFA != nil {
 			found = append(found, r.TwoFA.URL)
@@ -57,25 +63,49 @@ func run() (dead int, err error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	if !exists(ctx, "github.com") {
+		return 0, errors.New("pas de connexion Internet")
+	}
+	missing := each(sites, func(d string) string {
+		if exists(ctx, d) || exists(ctx, "www."+d) {
+			return links.StatusOK
+		}
+		return links.StatusDead
+	})[links.StatusDead]
+	fmt.Printf("%d sites : %d introuvables\n", len(sites), missing)
+
 	checker := links.NewChecker("VigiFuite/liens", false)
+	count := each(urls, func(u string) string { return checker.Check(ctx, u).Status })
+	fmt.Printf("%d liens : %d valides, %d non vérifiables par un robot, %d disparus\n", len(urls), count[links.StatusOK], count[links.StatusUnsure], count[links.StatusDead])
+	return missing + count[links.StatusDead], nil
+}
+
+// each contrôle des adresses, quelques-unes à la fois, et compte les résultats.
+func each(list map[string]string, check func(string) string) map[string]int {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 8)
 	count := map[string]int{}
-	for u, name := range urls {
+	for address, name := range list {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			res := checker.Check(ctx, u)
+			status := check(address)
 			mu.Lock()
 			defer mu.Unlock()
-			count[res.Status]++
-			if res.Status != links.StatusOK {
-				fmt.Printf("%-6s %s : %s\n", res.Status, name, u)
+			count[status]++
+			if status != links.StatusOK {
+				fmt.Printf("%-6s %s : %s\n", status, name, address)
 			}
 		})
 	}
 	wg.Wait()
-	fmt.Printf("%d liens : %d valides, %d non vérifiables par un robot, %d disparus\n", len(urls), count[links.StatusOK], count[links.StatusUnsure], count[links.StatusDead])
-	return count[links.StatusDead], nil
+	return count
+}
+
+// exists indique si un nom de site est connu du réseau, sans le visiter.
+func exists(ctx context.Context, host string) bool {
+	_, err := net.DefaultResolver.LookupHost(ctx, host)
+	var dns *net.DNSError
+	return !errors.As(err, &dns) || !dns.IsNotFound
 }

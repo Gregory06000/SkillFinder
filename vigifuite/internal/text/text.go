@@ -1,5 +1,5 @@
 // Package text regroupe les opérations de normalisation de texte communes à
-// plusieurs modules : retrait des accents, découpage en mots, nettoyage du HTML.
+// plusieurs modules : retrait des accents, comparaison des noms, nettoyage du HTML.
 package text
 
 import (
@@ -32,10 +32,13 @@ var accents = map[rune]string{
 	'ý': "y", 'ÿ': "y",
 	'ź': "z", 'ż': "z", 'ž': "z",
 	'œ': "oe", 'æ': "ae", 'ß': "ss",
+
+	// Signes typographiques.
+	'’': "'", '‘': "'", 'ʼ': "'", '‐': "-", '‑': "-", '\u00a0': " ", '\u202f': " ", '\u2009': " ",
 }
 
-// Fold met le texte en minuscules et retire les accents : « Électro Dépôt »
-// devient « electro depot ».
+// Fold met le texte en minuscules, retire les accents et simplifie la typographie :
+// « L’Électro Dépôt » devient « l'electro depot ».
 func Fold(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
@@ -54,48 +57,19 @@ func Fold(s string) string {
 	return b.String()
 }
 
-// Token est un mot repéré dans un texte.
-type Token struct {
-	Norm string // forme normalisée (minuscules, sans accents)
-	Raw  string // forme telle qu'écrite dans le texte
-}
-
-// Tokens découpe un texte en mots. Les points, « & » et « + » sont conservés
-// lorsqu'ils font partie du mot, pour reconnaître « Booking.com », « H&M » ou
-// « Canal+ ». Les apostrophes et les traits d'union séparent les mots.
-func Tokens(s string) []Token {
-	runes := []rune(s)
-	var out []Token
-	start := -1
-	flush := func(end int) {
-		if start < 0 {
-			return
-		}
-		raw := strings.TrimRight(string(runes[start:end]), ".&")
-		if raw != "" {
-			out = append(out, Token{Norm: Fold(raw), Raw: raw})
-		}
-		start = -1
-	}
-	isWord := func(r rune) bool {
-		return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Mn, r)
-	}
-	for i, r := range runes {
+// Compact réduit un nom à ses lettres et à ses chiffres, pour que « La Redoute »
+// égale « laredoute », et « Canal+ » « Canal Plus ».
+func Compact(s string) string {
+	var b strings.Builder
+	for _, r := range Fold(s) {
 		switch {
-		case isWord(r):
-			if start < 0 {
-				start = i
-			}
-		case (r == '.' || r == '&') && start >= 0 && i+1 < len(runes) && isWord(runes[i+1]):
-			// Au milieu d'un mot : on continue.
-		case r == '+' && start >= 0:
-			// « Canal+ », « Disney+ » : le signe fait partie du nom.
-		default:
-			flush(i)
+		case unicode.IsLetter(r), unicode.IsDigit(r):
+			b.WriteRune(r)
+		case r == '+' && b.Len() > 0:
+			b.WriteString("plus")
 		}
 	}
-	flush(len(runes))
-	return out
+	return b.String()
 }
 
 var (

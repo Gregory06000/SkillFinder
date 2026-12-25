@@ -1,17 +1,15 @@
 package text
 
-import (
-	"reflect"
-	"testing"
-)
+import "testing"
 
 func TestFold(t *testing.T) {
 	cases := map[string]string{
-		"Électro Dépôt":    "electro depot",
-		"L'ÉQUIPE":         "l'equipe",
-		"Cœur de Straße":   "coeur de strasse",
-		"e\u0301cole":      "ecole", // forme décomposée (macOS)
-		"Île-de-France 75": "ile-de-france 75",
+		"Électro Dépôt":        "electro depot",
+		"L'ÉQUIPE":             "l'equipe",
+		"Cœur de Straße":       "coeur de strasse",
+		"e\u0301cole":          "ecole", // forme décomposée (macOS)
+		"Île-de-France 75":     "ile-de-france 75",
+		"L’e\u2011mail\u00a0:": "l'e-mail :", // typographie française
 	}
 	for in, want := range cases {
 		if got := Fold(in); got != want {
@@ -20,23 +18,14 @@ func TestFold(t *testing.T) {
 	}
 }
 
-func TestTokens(t *testing.T) {
-	cases := map[string][]string{
-		"Booking.com confirme une fuite.":    {"booking.com", "confirme", "une", "fuite"},
-		"H&M, C&A et Marks & Spencer":        {"h&m", "c&a", "et", "marks", "spencer"},
-		"Canal+ : fuite chez l'opérateur":    {"canal+", "fuite", "chez", "l", "operateur"},
-		"(free.fr) Rhône-Alpes…":             {"free.fr", "rhone", "alpes"},
-		"« 60 Millions de consommateurs »":   {"60", "millions", "de", "consommateurs"},
-		"":                                   nil,
-		"Pôle emploi : 43 M de personnes !!": {"pole", "emploi", "43", "m", "de", "personnes"},
+func TestCompact(t *testing.T) {
+	cases := map[string]string{
+		"La Redoute": "laredoute", "L’Équipe": "lequipe", "Canal+": "canalplus", "Canal +": "canalplus", "H&M": "hm",
+		"Booking.com": "bookingcom", "Bip&Go": "bipgo", "+ / -": "",
 	}
 	for in, want := range cases {
-		var got []string
-		for _, tok := range Tokens(in) {
-			got = append(got, tok.Norm)
-		}
-		if !reflect.DeepEqual(got, want) {
-			t.Errorf("Tokens(%q) = %q, attendu %q", in, got, want)
+		if got := Compact(in); got != want {
+			t.Errorf("Compact(%q) = %q, attendu %q", in, got, want)
 		}
 	}
 }

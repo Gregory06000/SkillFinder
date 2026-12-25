@@ -92,6 +92,53 @@ func TestDetection(t *testing.T) {
 		{"Ce genre d'attaque se multiplie (photo d'illustration).", nil},
 		{"Des adresses et des numéros de mobile ont été dérobés.", []string{"Physical addresses", "Phone numbers"}},
 		{"Les pirates ont dérobé les identifiants et mots de passe des clients.", []string{"Passwords", "Usernames"}},
+
+		// Une carte n'est pas toujours une carte bancaire, ni toujours complète.
+		{"Numéro de carte de fidélité", []string{"Loyalty program details"}},
+		{"Numéro de carte d'identité", []string{"Government issued IDs"}},
+		{"Numéro de carte SIM", []string{"IMSI numbers"}},
+		{"Numéro de carte bancaire, cryptogramme", []string{"Credit cards"}},
+		{"4 derniers chiffres de la carte bancaire et IBAN", []string{"Partial credit card data", "Bank account numbers"}},
+		{"Numéro partiel de carte bancaire", []string{"Partial credit card data"}},
+		{"Date d’expiration de la carte", []string{"Partial credit card data"}},
+		{"Partial credit card data (card type, expiry and masked card number)", []string{"Partial credit card data"}},
+		{"Quatre derniers chiffres du numéro de sécurité sociale", []string{"Partial government issued IDs"}},
+
+		// Énumérations courantes des observatoires français.
+		{"Adresse email et postale", []string{"Email addresses", "Physical addresses"}},
+		{"Identifiant de connexion", []string{"Usernames"}},
+		{"Identifiants de connexion", []string{"Passwords"}},
+		{"Photo d'identité", []string{"Photos"}},
+		{"Civilité\nSexe\nNationalité", []string{"Salutations", "Genders", "Nationalities"}},
+		{"Pays, ville, code postal", []string{"Geographic locations", "Physical addresses"}},
+		{"Nom de l’assureur", []string{"Health insurance information"}},
+		{"Nom du club", nil},
+		{"Coordonnées des clients", []string{"Contact details"}},
+		{"Coordonnées (téléphone, adresse)", []string{"Phone numbers", "Physical addresses"}},
+		{"Historique des soins, données vaccinales", []string{"Personal health data"}},
+		{"Clef d’API", []string{"Auth tokens"}},
+		{"Extrait de casier judiciaire", []string{"Criminal records"}},
+		{"Des salariés ont été piégés.", nil},
+		{"Une série d'attaques coordonnées a visé le secteur.", nil},
+
+		// Les conseils sont écartés, mais pas les énumérations qui leur ressemblent.
+		{"The incident exposed usernames and passwords stored as salted hashes.", []string{"Usernames", "Passwords"}},
+		{"The data included 2M unique email addresses and plain text passwords.", []string{"Email addresses", "Passwords"}},
+		{"Les noms d’utilisateurs et mots de passe ont été copiés.", []string{"Usernames", "Passwords"}},
+		{"Utilisez des mots de passe uniques.", nil},
+
+		// Une négation ne vaut que pour ce qu'elle nie.
+		{"Une base accessible sans mot de passe contenait des noms et des IBAN.", []string{"Names", "Bank account numbers"}},
+		{"L'attaque n'a pas seulement touché les adresses e-mail.", []string{"Email addresses"}},
+		{"Password hashes for users who didn't sign up with a social account.", []string{"Passwords"}},
+		{"Email addresses and password hashes (not present on all accounts).", []string{"Email addresses", "Passwords"}},
+		{"Noms et téléphones, mais pas les adresses.", []string{"Names", "Phone numbers"}},
+		{"Identifiants, pas de carte bancaire", []string{"Usernames"}},
+
+		// Vocabulaire technique anglais.
+		{"An update that addresses the flaw is available.", nil},
+		{"The stock photo site was hacked.", nil},
+		{"Cryptocurrency wallet addresses", []string{"Cryptocurrency wallet addresses"}},
 	}
 	for _, c := range cases {
 		got := Detect(c.in)
