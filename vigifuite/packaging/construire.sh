@@ -47,9 +47,10 @@ done
 if command -v codesign >/dev/null; then
 	app=$travail/VigiFuite.app
 	mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-	compiler darwin arm64 "$travail/arm64"
-	compiler darwin amd64 "$travail/amd64"
-	lipo -create "$travail/arm64" "$travail/amd64" -output "$app/Contents/MacOS/vigifuite"
+	# Pas « arm64 » : un Mac confondrait ce nom avec le dossier « ARM64 » de Linux.
+	compiler darwin arm64 "$travail/mac-arm64"
+	compiler darwin amd64 "$travail/mac-amd64"
+	lipo -create "$travail/mac-arm64" "$travail/mac-amd64" -output "$app/Contents/MacOS/vigifuite"
 	sed "s/@VERSION@/${version%%-*}/" packaging/macos/Info.plist >"$app/Contents/Info.plist"
 	cp packaging/macos/icone.icns web/licences.txt "$app/Contents/Resources"
 	codesign --force --sign - "$app"

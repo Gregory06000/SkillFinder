@@ -76,7 +76,7 @@
 
   {"n": "Assurance Maladie (Ameli)", "d": ["ameli.fr", "assure.ameli.fr"], "a": ["Ameli", "Assurance Maladie", "CPAM"], "p": "https://aide.franceconnect.gouv.fr/faq/comptes-identifiants/compte-ameli/comment-reinitialiser-le-mot-de-passe-du-compte-ameli/"},
   {"n": "Impôts", "d": ["impots.gouv.fr", "cfspart.impots.gouv.fr"], "a": ["DGFiP", "Direction générale des Finances publiques", "impots.gouv.fr"]},
-  {"n": "CAF", "d": ["caf.fr"], "a": ["Caisse d'allocations familiales", "Allocations familiales", "CNAF"], "p": "https://www.caf.fr/sites/default/files/medias/cnaf/Aides_et_demarches/Mes-demarches/Fiches-pratiques/Reinitialiser-mon-mot-de-passe.pdf"},
+  {"n": "CAF", "d": ["caf.fr"], "a": ["Caisse d'allocations familiales", "Allocations familiales", "CNAF"], "p": "https://www.caf.fr/allocataires/actualites/la-caf-et-vous/la-connexion-mon-compte"},
   {"n": "France Travail", "d": ["francetravail.fr", "pole-emploi.fr"], "a": ["Pôle emploi"], "p": "https://www.francetravail.fr/candidat/votre-espace-personnel.html"},
   {"n": "France Titres (ANTS)", "d": ["ants.gouv.fr"], "a": ["ANTS", "France Titres", "Agence nationale des titres sécurisés"]},
   {"n": "FranceConnect", "d": ["franceconnect.gouv.fr"], "p": "https://aide.franceconnect.gouv.fr/faq/comptes-identifiants/modification-mot-de-passe/"},
@@ -131,7 +131,7 @@
   {"n": "AXA", "d": ["axa.fr", "axa.com"], "p": "https://www.axa.fr/demarches-devis/services-assistance/aide-connexion/aide-connexion-part.html"},
   {"n": "Matmut", "d": ["matmut.fr"], "p": "https://www.matmut.fr/faq?question=creer-modifier-mot-passe-espace-personnel"},
   {"n": "MMA", "d": ["mma.fr"], "p": "https://espace-client.mma.fr/oublie-mot-de-passe.html"},
-  {"n": "MAAF", "d": ["maaf.fr"], "p": "https://faq.maaf.fr/question/comment-modifier-son-mot-de-passe/", "t": {"m": ["sms"], "u": "https://faq.maaf.fr/contenu/mon-espace-maaf/acceder-a-mon-espace/je-n-arrive-pas-a-me-connecter-a-mon-espace-client-maaf-que-dois-je-faire/"}},
+  {"n": "MAAF", "d": ["maaf.fr"], "p": "https://www.maaf.fr/connexion/", "t": {"m": ["sms"]}},
   {"n": "GMF", "d": ["gmf.fr"], "p": "https://mon-espace-societaire.gmf.fr/connexion/"},
   {"n": "Groupama", "d": ["groupama.fr"], "p": "https://www.groupama.fr/faq/?question=comment-modifier-le-mot-de-passe-de-mon-espace-client"},
   {"n": "Allianz", "d": ["allianz.fr"], "p": "https://www.allianz.fr/assurance-particulier/service-client/aide-a-la-connexion.html"},
@@ -375,7 +375,7 @@
   {"n": "Betclic", "d": ["betclic.fr", "betclic.com"], "p": "https://www.betclic.fr/connexion?returnUrl=account", "x": {"u": "https://www.betclic.fr/connexion?returnUrl=account", "f": "easy", "t": "Dans « Mon Compte », rubrique « Options », choisissez la fermeture définitive."}},
   {"n": "Unibet", "d": ["unibet.fr", "unibet.com"]},
   {"n": "Winamax", "d": ["winamax.fr"], "p": "https://www.winamax.fr/mon-compte_changer-mon-mot-de-passe", "x": {"u": "https://www.winamax.fr/winamax-mode-emploi_faq_aide-en-ligne?topic=1", "f": "easy", "t": "Sous votre pseudo, ouvrez « Paramètres du compte » puis « Fermeture de compte »."}},
-  {"n": "Parions Sport (FDJ)", "d": ["fdj.fr", "parionssport.fdj.fr"], "a": ["FDJ", "Française des jeux", "FDJ United", "Parions Sport"], "p": "https://faq.enligne.parionssport.fdj.fr/hc/fr/articles/21463821979538-Comment-r%C3%A9initialiser-mon-mot-de-passe-sur-ParionsSport-en-Ligne", "x": {"u": "https://www.fdj.fr/comment-resilier-une-offre-comment-cloturer-mon-compte", "f": "easy", "t": "Dans « Limites & Pratique de jeu », onglet « S'abstenir de jouer », choisissez « Clôturer votre compte »."}},
+  {"n": "Parions Sport (FDJ)", "d": ["fdj.fr", "parionssport.fdj.fr"], "a": ["FDJ", "Française des jeux", "FDJ United", "Parions Sport"], "p": "https://www.fdj.fr/mag/questions/article-solutions-problemes-connexion", "x": {"u": "https://www.fdj.fr/comment-resilier-une-offre-comment-cloturer-mon-compte", "f": "easy", "t": "Dans « Limites & Pratique de jeu », onglet « S'abstenir de jouer », choisissez « Clôturer votre compte »."}},
 
   {"n": "Meetic", "d": ["meetic.fr"], "p": "https://www.meetic.fr/faq/inscription-et-1ers-pas/comment-modifier-mon-adresse-e-mail-etou-mon-mot-de-passe/", "x": {"u": "https://www.meetic.fr/faq/gestion-du-profil/comment-supprimer-mon-compte/", "f": "easy", "t": "Dans « Paramètres du compte », choisissez « Supprimer mon compte ». Le profil disparaît sous 24 heures."}},
   {"n": "adopte (AdopteUnMec)", "d": ["adopte.app", "adopteunmec.com"], "a": ["adopte", "AdopteUnMec"]},
