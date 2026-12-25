@@ -1,0 +1,8 @@
+# Seul le code nécessaire à l'exécutable entre dans l'image.
+*
+!go.mod
+!*.go
+!internal
+!web
+web/test
+**/*_test.go

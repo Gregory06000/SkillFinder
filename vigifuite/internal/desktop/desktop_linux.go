@@ -11,6 +11,9 @@ import (
 // Console n'a rien à faire sur ce système.
 func Console() {}
 
+// Detach n'est utile que sous macOS.
+func Detach() bool { return false }
+
 // Open ouvre une adresse dans le navigateur.
 func Open(url string) error { return exec.Command("xdg-open", url).Start() }
 

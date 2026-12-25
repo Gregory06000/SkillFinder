@@ -1,0 +1,33 @@
+# Une fois par semaine, interroge réellement les sources et les liens français.
+# Un échec signale un site qui a changé de format ou une page disparue.
+name: VigiFuite, sources
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  push:
+    paths: ["vigifuite/internal/sources/**", "vigifuite/tools/gencatalog/complement_fr.json", ".github/workflows/vigifuite-sources.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vigifuite
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - name: Sources de fuites
+        run: go run . sources
+      - name: Liens d'action français
+        if: always()
+        run: go run ./tools/checklinks

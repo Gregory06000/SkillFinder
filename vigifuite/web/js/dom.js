@@ -3,7 +3,7 @@
 
 import { typo } from './text.js';
 
-const LINK = /^(https?:|tel:|mailto:|#|\/api\/)/i;
+const LINK = /^(https?:|tel:|mailto:|#|\/api\/|\/licences\.txt$)/i;
 const HANDLERS = ['onclick', 'onmousedown', 'oninput', 'onchange', 'onsubmit', 'onkeydown', 'onblur', 'onfocus'];
 const SVG = 'http://www.w3.org/2000/svg';
 

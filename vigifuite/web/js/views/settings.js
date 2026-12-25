@@ -224,7 +224,7 @@ function about() {
   const { about: a, sources } = app.state;
   const list = (items) => h('ul', { class: 'links' }, items.map((x) => h('li', null, x)));
   return section('apropos', 'À propos',
-    h('p', null, `VigiFuite ${a.version}, logiciel libre sous licence MIT. Il s’appuie sur le travail de ces projets, merci à eux.`),
+    h('p', null, `VigiFuite ${a.version}, logiciel libre sous licence MIT. Il s’appuie sur le travail de ces projets, merci à eux. `, h('a', { href: '/licences.txt', target: '_blank' }, 'Lire les licences')),
     h('h3', null, 'Sources des alertes'),
     list(sources.map((s) => [out(s.site, s.name), s.id === 'hibp' && [' · licence ', out('https://creativecommons.org/licenses/by/4.0/deed.fr', 'CC BY 4.0')]])),
     h('h3', null, 'Liens d’action'),

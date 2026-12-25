@@ -1,0 +1,28 @@
+# Lancer :        docker compose up -d --build
+# Ouvrir :        http://localhost:8787
+# Mettre à jour : git pull && docker compose up -d --build
+# Arrêter :       docker compose down   (vos données sont conservées)
+
+services:
+  vigifuite:
+    build: .
+    image: vigifuite
+    restart: unless-stopped
+    ports:
+      # « 127.0.0.1 » réserve l'interface à cet ordinateur. Avant de l'ouvrir à
+      # d'autres appareils, lisez la partie « Serveur domestique ou NAS » du README.
+      - "127.0.0.1:8787:8787"
+    environment:
+      TZ: Europe/Paris
+    env_file:
+      - path: .env   # facultatif : voir .env.example
+        required: false
+    volumes:
+      - donnees:/data
+    # L'application n'a besoin d'aucun droit particulier.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  donnees:

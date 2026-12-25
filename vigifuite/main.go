@@ -52,6 +52,9 @@ Options :
 
 func main() {
 	desktop.Console()
+	if desktop.Detach() {
+		return
+	}
 	err := run(os.Args[1:])
 	if errors.Is(err, flag.ErrHelp) {
 		return

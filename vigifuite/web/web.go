@@ -5,5 +5,5 @@ import "embed"
 
 // Files contient l'interface.
 //
-//go:embed index.html style.css js img fonts
+//go:embed index.html style.css licences.txt js img fonts
 var Files embed.FS

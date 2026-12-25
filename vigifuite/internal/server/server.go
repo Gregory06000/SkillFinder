@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"path"
 	"strings"
 	"time"
 
@@ -51,6 +52,13 @@ type Autostart interface {
 	Set(bool) error
 }
 
+// contentTypes fixe le type des fichiers de l'interface. Go se fie sinon au
+// système, et certains logiciels modifient ces associations sous Windows.
+var contentTypes = map[string]string{
+	".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".txt": "text/plain; charset=utf-8",
+	".svg": "image/svg+xml", ".woff2": "font/woff2",
+}
+
 // Handler assemble l'interface, l'API et leurs protections.
 func (s *Server) Handler() http.Handler {
 	s.sessions.password = s.Password
@@ -89,6 +97,9 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
+		if t := contentTypes[path.Ext(r.URL.Path)]; t != "" {
+			w.Header().Set("Content-Type", t)
+		}
 		files.ServeHTTP(w, r)
 	})
 	return s.protect(root)

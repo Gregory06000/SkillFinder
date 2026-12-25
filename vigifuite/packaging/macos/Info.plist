@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>fr.vigifuite.app</string>
+	<key>CFBundleName</key><string>VigiFuite</string>
+	<key>CFBundleDisplayName</key><string>VigiFuite</string>
+	<key>CFBundleExecutable</key><string>vigifuite</string>
+	<key>CFBundleIconFile</key><string>icone</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+	<key>CFBundleVersion</key><string>@VERSION@</string>
+	<key>CFBundleDevelopmentRegion</key><string>fr</string>
+	<!-- Version minimale exigée par Go 1.27. -->
+	<key>LSMinimumSystemVersion</key><string>13.0</string>
+	<!-- L'interface s'ouvre dans le navigateur : pas d'icône dans le Dock. -->
+	<key>LSUIElement</key><true/>
+</dict>
+</plist>

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=VigiFuite
+Comment=Surveille les fuites de données de vos services
+Exec=@PROGRAMME@
+Icon=vigifuite
+Terminal=false
+Categories=Utility;
+Keywords=fuite;données;mot de passe;sécurité;

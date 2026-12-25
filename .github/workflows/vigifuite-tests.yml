@@ -1,0 +1,84 @@
+name: VigiFuite, tests
+
+on:
+  push:
+    paths: ["vigifuite/**", ".github/workflows/vigifuite-tests.yml"]
+  pull_request:
+    paths: ["vigifuite/**", ".github/workflows/vigifuite-tests.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: vigifuite
+    shell: bash
+
+jobs:
+  tests:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - name: Mise en forme
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - name: Tests du moteur
+        run: go test ${{ runner.os == 'Linux' && '-race' || '' }} ./...
+      - name: Tests de l'interface
+        if: runner.os == 'Linux'
+        run: node --test web/test/*.test.mjs
+      - name: Démarrage de l'exécutable
+        run: |
+          go build -o "$RUNNER_TEMP/vigifuite.exe" ${{ runner.os == 'Windows' && '-ldflags -H=windowsgui' || '' }} .
+          "$RUNNER_TEMP/vigifuite.exe" --no-browser --port 8799 --data "$RUNNER_TEMP/donnees" &
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8799/api/health
+          curl --fail --silent --show-error -X POST http://127.0.0.1:8799/api/quit
+          wait $!
+
+  macos:
+    name: Application macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - run: packaging/construire.sh 0.0.0-test
+      - name: Ouverture depuis le Finder, deux fois de suite
+        run: |
+          ditto -x -k dist/VigiFuite-macOS.zip /Applications
+          lipo -info /Applications/VigiFuite.app/Contents/MacOS/vigifuite
+          for _ in 1 2; do
+            open /Applications/VigiFuite.app
+            curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/api/health
+            sleep 2
+          done
+          test "$(pgrep -x vigifuite | wc -l)" -eq 1
+          curl --fail --silent --show-error -X POST http://127.0.0.1:8787/api/quit
+
+  docker:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker compose up --detach --build --wait --wait-timeout 120
+      - run: curl --fail --silent --show-error http://127.0.0.1:8787/api/health
+      - if: always()
+        run: docker compose logs
