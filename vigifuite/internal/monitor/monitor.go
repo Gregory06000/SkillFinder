@@ -136,6 +136,17 @@ func (e *Engine) schedule(now time.Time, set model.Settings) {
 	e.mu.Unlock()
 }
 
+// Reschedule tient compte d'un nouvel intervalle entre deux vérifications.
+func (e *Engine) Reschedule() {
+	e.mu.Lock()
+	last := e.last
+	e.mu.Unlock()
+	if last.IsZero() {
+		last = time.Now()
+	}
+	e.schedule(last, e.Settings())
+}
+
 // cycle effectue une vérification complète.
 func (e *Engine) cycle(ctx context.Context, manual bool) {
 	set := e.Settings()
@@ -194,9 +205,18 @@ func (e *Engine) Evaluate() error {
 	return e.Store.Update(func(st *model.State) error {
 		now := time.Now().UTC()
 		alerts.Reconcile(st, k.fresh(), now)
-		e.enqueue(st, alerts.Pending(st), now)
+		if settled(st, now) {
+			e.enqueue(st, alerts.Pending(st), now)
+		}
 		return nil
 	})
+}
+
+// settled indique que l'utilisateur a fini de choisir ses premiers services. D'ici
+// là, les fuites trouvées s'affichent sous ses yeux : les notifier une à une
+// serait inutile.
+func settled(st *model.State, now time.Time) bool {
+	return st.Settings.Welcomed || len(st.Services) > 0 && now.Sub(st.Services[0].Since) > 15*time.Minute
 }
 
 // enqueue prépare un message par canal pour l'ensemble des nouvelles alertes.
@@ -221,9 +241,9 @@ func (e *Engine) enqueue(st *model.State, list []model.Alert, now time.Time) {
 	}
 }
 
-// Recent renvoie les fuites publiées récemment, pour la page d'actualité.
+// Recent renvoie les fuites publiées depuis un an, pour la page d'actualité.
 func (e *Engine) Recent(limit int) []model.Incident {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.known.recent(limit)
+	return e.known.recent(time.Now().AddDate(-1, 0, 0), limit)
 }

@@ -38,7 +38,7 @@ func Steps(c Context) []Step {
 	add := func(s Step) { steps = append(steps, s) }
 
 	if c.Stealer {
-		add(Step{ID: "device", Title: "Analyser vos appareils avec un antivirus", Guide: "compte-pirate",
+		add(Step{ID: "device", Title: "Analyser vos appareils avec un antivirus", Guide: "appareil-infecte",
 			Detail: "Ces données viennent d'un logiciel espion installé sur un appareil. Nettoyez-le avant de changer vos mots de passe, sinon les nouveaux seront volés aussi."})
 	}
 	if !c.Spam {
@@ -73,7 +73,7 @@ func Steps(c Context) []Step {
 }
 
 func passwordStep(c Context, credentials, unknown, urgent bool) Step {
-	s := Step{ID: "password", Title: "Changer le mot de passe de " + c.Service, Action: "password", Guide: "mots-de-passe", Optional: !urgent}
+	s := Step{ID: "password", Title: "Changer le mot de passe " + text.Of(c.Service), Action: "password", Guide: "mots-de-passe", Optional: !urgent}
 	switch {
 	case c.Absent:
 		s.Detail = "Votre adresse e-mail n'apparaît pas dans les données examinées. Changer de mot de passe n'est qu'une précaution."

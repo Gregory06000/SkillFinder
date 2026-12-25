@@ -97,7 +97,7 @@ var classes = []Class{
 
 	{"Email addresses", "Adresses e-mail", Contact, yellow},
 	{"Recovery email addresses", "Adresses e-mail de secours", Contact, yellow},
-	{"Names", "Noms et prénoms", Contact, yellow},
+	{"Names", "Noms", Contact, yellow},
 	{"Phone numbers", "Numéros de téléphone", Contact, yellow},
 	{"Partial phone numbers", "Numéros de téléphone partiels", Contact, yellow},
 	{"Physical addresses", "Adresses postales", Contact, yellow},

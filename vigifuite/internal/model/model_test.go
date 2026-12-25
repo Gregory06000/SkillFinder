@@ -89,6 +89,23 @@ func TestImport(t *testing.T) {
 	}
 }
 
+func TestImportCompleteUnService(t *testing.T) {
+	st := NewState()
+	res := st.Import([]ServiceInput{
+		{Name: "Netflix", Domain: "netflix.com", Links: Links{Password: "https://netflix.com/perso"}},
+		{Name: "Netflix", Domain: "netflix.com", Email: "alice@exemple.fr", Links: Links{Password: "https://netflix.com/autre", TwoFA: "https://netflix.com/2fa"}},
+		{Name: "Netflix", Domain: "netflix.com", Email: "bob@exemple.fr"},
+		{Name: "Netflix", Domain: "netflix.com"},
+		{Name: "Netflix", Domain: "netflix.com", Email: "Alice@exemple.fr"},
+	}, now)
+	if res.Added != 2 || res.Completed != 1 || res.Duplicates != 2 || len(st.Services) != 2 {
+		t.Fatalf("bilan : %+v, services : %+v", res, st.Services)
+	}
+	if s := st.Services[0]; s.Email != "alice@exemple.fr" || s.Links.Password != "https://netflix.com/perso" || s.Links.TwoFA != "https://netflix.com/2fa" {
+		t.Errorf("service mal complété : %+v", s)
+	}
+}
+
 func TestReglages(t *testing.T) {
 	s := DefaultSettings()
 	s.Interval, s.NotifyFrom = 1, 9

@@ -171,6 +171,7 @@ func (b *bench) age(d time.Duration) {
 func (e *Engine) addForTest(t *testing.T, in model.ServiceInput) {
 	t.Helper()
 	if err := e.Store.Update(func(st *model.State) error {
+		st.Settings.Welcomed = true
 		_, err := st.AddService(in, time.Now().UTC())
 		return err
 	}); err != nil {
@@ -217,6 +218,38 @@ func TestSurveillanceDeBoutEnBout(t *testing.T) {
 		if strings.Contains(strings.ToLower(p), "tartempion") {
 			t.Fatalf("la liste de l'utilisateur ne doit jamais apparaître dans une requête : %s", p)
 		}
+	}
+}
+
+func TestPremierLancement(t *testing.T) {
+	ctx := context.Background()
+	b := newBench(t)
+	b.net.publish("Tartempion : fuite de données", "Adresse email, mots de passe")
+	e := b.start()
+	e.cycle(ctx, false)
+	choose := func(welcomed bool, since time.Time) {
+		_ = e.Store.Update(func(st *model.State) error {
+			st.Services, st.Alerts, st.Settings.Welcomed = nil, nil, welcomed
+			_, err := st.AddService(model.ServiceInput{Name: "Tartempion", Domain: "tartempion.fr"}, since)
+			return err
+		})
+		if err := e.Evaluate(); err != nil {
+			t.Fatal(err)
+		}
+		e.deliver(ctx)
+	}
+	choose(false, time.Now())
+	if n := len(e.state().Alerts); n != 2 || b.net.sent() != 0 {
+		t.Fatalf("pendant le choix des services : %d alertes affichées, %d message(s)", n, b.net.sent())
+	}
+	_ = e.Store.Update(func(st *model.State) error { st.Settings.Welcomed = true; return nil })
+	_ = e.Evaluate()
+	if e.deliver(ctx); b.net.sent() != 1 {
+		t.Fatalf("la fuite récente doit être notifiée ensuite : %d message(s)", b.net.sent())
+	}
+	choose(false, time.Now().Add(-time.Hour))
+	if b.net.sent() != 2 {
+		t.Fatal("fermer la page sans terminer ne doit pas empêcher les notifications")
 	}
 }
 
@@ -340,10 +373,12 @@ func TestActualite(t *testing.T) {
 		{Kind: model.KindPress, Title: "Une faille corrigée dans un navigateur", Published: now},
 		{Kind: model.KindPress, Title: "Fuite de données chez Exemple", Published: now.Add(-time.Hour)},
 		{Kind: model.KindTracker, Title: "Tartempion", Published: now.Add(-2 * time.Hour)},
+		{Kind: model.KindDatabase, Title: "Ancienne", Published: now.AddDate(-3, 0, 0)},
 		{Kind: model.KindDatabase, Title: "Sans date"},
 	}, nil)
-	got := k.recent(10)
-	if len(got) != 2 || got[0].Title != "Fuite de données chez Exemple" || len(k.recent(1)) != 1 {
+	since := now.AddDate(-1, 0, 0)
+	got := k.recent(since, 10)
+	if len(got) != 2 || got[0].Title != "Fuite de données chez Exemple" || len(k.recent(since, 1)) != 1 {
 		t.Fatalf("actualité inattendue : %+v", got)
 	}
 }

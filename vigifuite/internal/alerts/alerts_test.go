@@ -71,14 +71,14 @@ func TestFuitesAnciennesReunies(t *testing.T) {
 	known := published{
 		breach("Boutique2012", on(-5000), on(-3000), "Passwords"),
 		breach("Boutique2021", on(-2000), on(-1900), "Email addresses"),
-		tracker("bonjourlafuite", "x", on(-10), "Names"),
+		tracker("bonjourlafuite", "x", on(-100), "Names"),
 	}
 	Reconcile(st, known, on(0))
 	check(t, len(st.Alerts), 1, "les fuites anciennes forment une seule alerte")
 	a := &st.Alerts[0]
 	check(t, len(a.Reports), 3, "signalements")
 	check(t, a.Past, true, "alerte ancienne")
-	check(t, risk.AlertLevel(a), model.LevelCritical, "gravité")
+	check(t, risk.AlertLevel(a), model.LevelHigh, "le niveau critique est réservé aux fuites récentes")
 	check(t, len(Pending(st)), 0, "une fuite ancienne ne déclenche pas de notification")
 
 	id := a.ID
@@ -86,6 +86,37 @@ func TestFuitesAnciennesReunies(t *testing.T) {
 	check(t, len(st.Alerts), 1, "relancer ne crée rien")
 	check(t, st.Alerts[0].ID, id, "relancer garde la même alerte")
 	check(t, len(st.Alerts[0].Reports), 3, "relancer n'ajoute pas de doublon")
+}
+
+func TestFuiteRecenteAvantLAjout(t *testing.T) {
+	st := state(t, shop)
+	known := published{
+		breach("Boutique2012", on(-5000), on(-3000), "Passwords"),
+		tracker("bonjourlafuite", "x", on(-10), "Passwords"),
+	}
+	Reconcile(st, known, on(0))
+	check(t, len(st.Alerts), 2, "la fuite qui fait l'actualité n'est pas mêlée aux anciennes")
+	check(t, st.Alerts[1].Past, false, "elle est traitée comme nouvelle")
+	check(t, risk.AlertLevel(&st.Alerts[1]), model.LevelCritical, "avec toute sa gravité")
+	check(t, len(Pending(st)), 1, "et notifiée")
+}
+
+func TestFuiteAncienneAggravee(t *testing.T) {
+	st := state(t, shop)
+	known := published{tracker("bonjourlafuite", "x", on(-60), "Passwords")}
+	Reconcile(st, known, on(0))
+	check(t, len(Pending(st)), 0, "fuite ancienne")
+	known = append(known, breach("Boutique", on(-65), on(5), "Passwords"))
+	Reconcile(st, known, on(5))
+	check(t, len(st.Alerts), 1, "même fuite")
+	check(t, len(Pending(st)), 0, "rien de plus grave qu'annoncé")
+
+	st = state(t, shop)
+	known = published{tracker("bonjourlafuite", "x", on(-60), "Bank account numbers")}
+	Reconcile(st, known, on(0))
+	known = append(known, breach("Boutique", on(-65), on(5), "Passwords"))
+	Reconcile(st, known, on(5))
+	check(t, len(Pending(st)), 1, "une base révèle que des mots de passe ont aussi fuité")
 }
 
 func TestNouvelleFuiteSuivieJusquAuBout(t *testing.T) {
@@ -156,6 +187,20 @@ func TestArticleTardifApresTraitement(t *testing.T) {
 	Reconcile(st, known, on(10))
 	check(t, len(st.Alerts), 2, "un article éloigné ne doit pas être absorbé par une alerte classée")
 	check(t, len(Pending(st)), 1, "il est notifié")
+}
+
+func TestResume(t *testing.T) {
+	a := model.Alert{Reports: []model.Report{
+		{Incident: tracker("bonjourlafuite", "x", on(-20), "Names")},
+		{Incident: breach("Boutique", on(-30), on(-5), "Names")},
+		{Incident: breach("Boutique2012", on(-5000), on(-3000), "Passwords")},
+	}}
+	s := Summarize(&a)
+	check(t, s.Leaks, 2, "deux sources décrivent la même fuite")
+	check(t, s.Date.Equal(on(-30)) && s.Exact, true, "la date de la fuite prime sur celle de l'article")
+	a.Reports = a.Reports[:1]
+	s = Summarize(&a)
+	check(t, s.Date.Equal(on(-20)) && !s.Exact, true, "à défaut, la date de publication")
 }
 
 func TestReglagesDeNotification(t *testing.T) {

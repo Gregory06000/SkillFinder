@@ -60,12 +60,12 @@ func (v *view) Breach(name string) (model.Incident, bool) {
 	return in, ok
 }
 
-// recent renvoie les dernières fuites publiées, sans les articles de presse qui
-// parlent d'autre chose.
-func (k *known) recent(limit int) []model.Incident {
+// recent renvoie les fuites publiées depuis une date, les dernières d'abord, sans
+// les articles de presse qui parlent d'autre chose.
+func (k *known) recent(since time.Time, limit int) []model.Incident {
 	var out []model.Incident
 	for _, in := range k.incidents {
-		if !in.Published.IsZero() && (in.Kind != model.KindPress || match.AboutLeak(in)) {
+		if in.Published.After(since) && (in.Kind != model.KindPress || match.AboutLeak(in)) {
 			out = append(out, in)
 		}
 	}

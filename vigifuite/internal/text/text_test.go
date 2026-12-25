@@ -69,3 +69,11 @@ func TestTruncate(t *testing.T) {
 		t.Errorf("les caractères accentués comptent pour un : %q", got)
 	}
 }
+
+func TestElision(t *testing.T) {
+	for in, want := range map[string]string{"Netflix": "de Netflix", "Adobe": "d'Adobe", "eBay": "d'eBay", "Échangeur": "d'Échangeur", "SFR": "de SFR", "": "de ", "1Password": "de 1Password"} {
+		if got := Of(in); got != want {
+			t.Errorf("%q : %q, attendu %q", in, got, want)
+		}
+	}
+}

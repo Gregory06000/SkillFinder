@@ -1,7 +1,9 @@
 package model
 
 import (
+	"cmp"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -72,17 +74,34 @@ func cleanName(s string) string {
 	return text.Truncate(text.OneLine(s), maxName)
 }
 
-// AddService ajoute un service à la liste.
+// AddService ajoute un service à la liste. Si le même site y figure déjà sans
+// adresse e-mail, ce service est complété plutôt que répété.
 func (s *State) AddService(in ServiceInput, now time.Time) (*Service, error) {
 	in, err := in.clean()
 	if err != nil {
 		return nil, err
 	}
-	if len(s.Services) >= MaxServices {
-		return nil, ErrTooMany
-	}
 	if s.duplicate(in, "") {
 		return nil, ErrDuplicate
+	}
+	for i := range s.Services {
+		o := &s.Services[i]
+		if !in.sameSite(o) {
+			continue
+		}
+		if in.Email == "" {
+			return nil, ErrDuplicate
+		}
+		if o.Email == "" {
+			o.Email = in.Email
+			o.Links.Password = cmp.Or(o.Links.Password, in.Links.Password)
+			o.Links.TwoFA = cmp.Or(o.Links.TwoFA, in.Links.TwoFA)
+			o.Links.Deletion = cmp.Or(o.Links.Deletion, in.Links.Deletion)
+			return o, nil
+		}
+	}
+	if len(s.Services) >= MaxServices {
+		return nil, ErrTooMany
 	}
 	s.Services = append(s.Services, Service{
 		ID: NewID(), Name: in.Name, Domain: in.Domain, Email: in.Email, Links: in.Links, Since: now,
@@ -133,18 +152,18 @@ func (s *State) RemoveService(id string) error {
 	return ErrNotFound
 }
 
-// duplicate indique si un autre service a le même site (ou le même nom, sans
-// site) et la même adresse e-mail. Un même site avec deux adresses est permis.
+// sameSite indique si un service désigne le même site ou, faute de site, porte le
+// même nom.
+func (in ServiceInput) sameSite(o *Service) bool {
+	return o.Domain == in.Domain && (in.Domain != "" || text.Fold(o.Name) == text.Fold(in.Name))
+}
+
+// duplicate indique si un autre service a le même site et la même adresse
+// e-mail. Un même site avec deux adresses est permis.
 func (s *State) duplicate(in ServiceInput, except string) bool {
-	for _, o := range s.Services {
-		if o.ID == except || !strings.EqualFold(o.Email, in.Email) || o.Domain != in.Domain {
-			continue
-		}
-		if in.Domain != "" || text.Fold(o.Name) == text.Fold(in.Name) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(s.Services, func(o Service) bool {
+		return o.ID != except && in.sameSite(&o) && strings.EqualFold(o.Email, in.Email)
+	})
 }
 
 func (s *State) dropAlerts(serviceID string) {
@@ -184,6 +203,7 @@ func EmailKey(email string) string { return strings.ToLower(strings.TrimSpace(em
 // ImportResult résume un import.
 type ImportResult struct {
 	Added      int              `json:"added"`
+	Completed  int              `json:"completed"` // adresse e-mail ajoutée à un service déjà présent
 	Duplicates int              `json:"duplicates"`
 	Rejected   []ImportRejected `json:"rejected"`
 }
@@ -198,7 +218,10 @@ type ImportRejected struct {
 func (s *State) Import(list []ServiceInput, now time.Time) ImportResult {
 	res := ImportResult{Rejected: []ImportRejected{}}
 	for _, in := range list {
+		before := len(s.Services)
 		switch _, err := s.AddService(in, now); {
+		case err == nil && len(s.Services) == before:
+			res.Completed++
 		case err == nil:
 			res.Added++
 		case errors.Is(err, ErrDuplicate):

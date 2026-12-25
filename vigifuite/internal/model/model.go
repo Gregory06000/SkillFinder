@@ -185,17 +185,6 @@ func (a *Alert) Trust() Trust {
 	return best
 }
 
-// Date renvoie la date de la fuite la plus récente de l'alerte.
-func (a *Alert) Date() time.Time {
-	var last time.Time
-	for _, r := range a.Reports {
-		if w := r.When(); w.After(last) {
-			last = w
-		}
-	}
-	return last
-}
-
 // EmailCheck mémorise la dernière recherche d'une adresse e-mail.
 type EmailCheck struct {
 	CheckedAt time.Time `json:"checkedAt"`

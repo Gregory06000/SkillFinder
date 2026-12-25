@@ -14,6 +14,13 @@ import (
 // hibp est la seule source qui permet de rechercher une adresse e-mail.
 const hibp = "hibp"
 
+// recent est l'ancienneté sous laquelle une fuite est traitée comme nouvelle même
+// si elle précède l'ajout du service : c'est souvent elle qui pousse à l'ajouter.
+const recent = 30 * day
+
+// isPast indique si une fuite était déjà ancienne quand la surveillance a commencé.
+func isPast(in model.Incident, since time.Time) bool { return !in.NewSince(since.Add(-recent)) }
+
 // Known donne accès aux fuites déjà téléchargées.
 type Known interface {
 	// For renvoie les fuites qui concernent un service, de la plus ancienne à la
@@ -27,7 +34,7 @@ type Known interface {
 // nouvelle, elle ne change rien : elle peut être relancée à tout moment.
 func Reconcile(st *model.State, known Known, now time.Time) {
 	for _, s := range st.Services {
-		fresh := map[string]bool{} // alertes qui viennent de recevoir un signalement récent
+		fresh := map[string]bool{} // alertes signalées depuis l'ajout du service
 		for _, in := range known.For(s) {
 			id := attach(st, s, in, now)
 			if in.NewSince(s.Since) {
@@ -41,7 +48,7 @@ func Reconcile(st *model.State, known Known, now time.Time) {
 				settle(a, now)
 				if a.Past && !fresh[a.ID] {
 					// Une fuite ancienne s'affiche mais ne déclenche pas de notification.
-					a.Notified = max(a.Notified, risk.AlertLevel(a))
+					a.Notified = max(a.Notified, severity(a))
 				}
 			}
 		}
@@ -73,7 +80,7 @@ func attach(st *model.State, s model.Service, in model.Incident, now time.Time) 
 		}
 	}
 
-	if best == nil && !in.NewSince(s.Since) {
+	if best == nil && isPast(in, s.Since) {
 		if past == nil {
 			st.Alerts = append(st.Alerts, model.Alert{ID: model.NewID(), ServiceID: s.ID, Past: true, Status: model.StatusOpen, DetectedAt: now})
 			past = &st.Alerts[len(st.Alerts)-1]
@@ -240,17 +247,21 @@ func reconcileEmails(st *model.State, known Known, now time.Time) {
 				in = model.Incident{Source: hibp, Kind: model.KindDatabase, Ref: ref, Title: ref, Trust: model.TrustConfirmed}
 			}
 			a := model.Alert{
-				ID: model.NewID(), Subject: in.Title, Email: email, Past: !in.NewSince(since[email]),
+				ID: model.NewID(), Subject: in.Title, Email: email, Past: isPast(in, since[email]),
 				Status: model.StatusOpen, DetectedAt: now,
 				Reports: []model.Report{{Incident: in, Exposure: model.ExposureFound}},
 			}
 			if a.Past {
-				a.Notified = risk.AlertLevel(&a)
+				a.Notified = severity(&a)
 			}
 			st.Alerts = append(st.Alerts, a)
 		}
 	}
 }
+
+// severity est la gravité des données, sans tenir compte de l'ancienneté : elle
+// sert à repérer qu'une alerte s'est aggravée.
+func severity(a *model.Alert) model.Level { return risk.Level(risk.Data(a)) }
 
 // Pending renvoie les alertes à notifier et les marque comme notifiées. Une
 // alerte n'est signalée de nouveau que si sa gravité augmente.
@@ -258,8 +269,8 @@ func Pending(st *model.State) []model.Alert {
 	var out []model.Alert
 	for i := range st.Alerts {
 		a := &st.Alerts[i]
-		level := risk.AlertLevel(a)
-		if a.Status != model.StatusOpen || level <= a.Notified || level < st.Settings.NotifyFrom ||
+		level := severity(a)
+		if a.Status != model.StatusOpen || level <= a.Notified || risk.AlertLevel(a) < st.Settings.NotifyFrom ||
 			st.Settings.ConfirmedOnly && a.Trust() < model.TrustListed {
 			continue
 		}

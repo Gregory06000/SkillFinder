@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>VigiFuite</title>
+  <link rel="icon" href="img/icone.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/atkinson-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#/"><img src="img/icone.svg" alt="" width="30" height="30">VigiFuite</a>
+      <nav id="menu" aria-label="Menu principal"></nav>
+    </div>
+  </header>
+  <div id="avis" class="offline" role="alert"></div>
+  <main id="contenu"><noscript><p class="wrap page">VigiFuite a besoin de JavaScript pour fonctionner.</p></noscript></main>
+  <footer class="foot">
+    <p class="wrap">VigiFuite ne connaît que les fuites rendues publiques. L’absence d’alerte ne garantit pas qu’un service n’a pas été piraté.</p>
+  </footer>
+  <div id="messages" role="status" aria-live="polite"></div>
+</body>
+</html>

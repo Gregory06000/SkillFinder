@@ -35,7 +35,7 @@ func noLink(model.Alert) string { return "" }
 
 func TestComposer(t *testing.T) {
 	one := Compose([]model.Alert{alert("SFR", "Passwords", "Email addresses")}, false, func(model.Alert) string { return "https://exemple.fr/mdp" })
-	if one.Title != "Nouvelle fuite de données : SFR" || one.Level != model.LevelCritical {
+	if one.Title != "Fuite de données : SFR" || one.Level != model.LevelCritical {
 		t.Errorf("titre ou gravité : %+v", one)
 	}
 	body := Plain(one)

@@ -2,6 +2,7 @@ package alerts
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	"vigifuite/internal/model"
@@ -22,6 +23,40 @@ func Steps(a *model.Alert) []risk.Step {
 		}
 	}
 	return risk.Steps(c)
+}
+
+// Summary résume les signalements d'une alerte.
+type Summary struct {
+	Leaks int       // nombre de fuites distinctes
+	Date  time.Time // date de la plus récente
+	Exact bool      // date de la fuite elle-même, et non de sa publication
+}
+
+// Summarize compte les fuites réunies dans une alerte. Plusieurs sources décrivent
+// souvent la même, avec une date plus ou moins précise.
+func Summarize(a *model.Alert) Summary {
+	type leak struct {
+		model.Incident
+		exact bool
+	}
+	var leaks []leak
+	for _, r := range a.Reports {
+		i := slices.IndexFunc(leaks, func(l leak) bool { _, same := apart(l.Incident, r.Incident); return same })
+		switch exact := !r.Date.IsZero(); {
+		case i < 0:
+			leaks = append(leaks, leak{r.Incident, exact})
+		case exact && (!leaks[i].exact || r.Source == hibp), // la base de référence fait foi
+			!exact && !leaks[i].exact && r.Published.Before(leaks[i].Published):
+			leaks[i] = leak{r.Incident, exact}
+		}
+	}
+	s := Summary{Leaks: len(leaks)}
+	for _, l := range leaks {
+		if w := l.When(); w.After(s.Date) {
+			s.Date, s.Exact = w, l.exact
+		}
+	}
+	return s
 }
 
 // complete indique si toutes les étapes nécessaires sont faites.

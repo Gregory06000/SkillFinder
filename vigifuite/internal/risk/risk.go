@@ -94,8 +94,16 @@ func Data(a *model.Alert) []string {
 	return Normalize(ids)
 }
 
-// AlertLevel évalue la gravité d'une alerte.
-func AlertLevel(a *model.Alert) model.Level { return Level(Data(a)) }
+// AlertLevel évalue la gravité d'une alerte. Le niveau critique est réservé aux
+// fuites récentes, où chaque heure compte : pour une fuite ancienne, il reste à
+// vérifier que le nécessaire a été fait.
+func AlertLevel(a *model.Alert) model.Level {
+	level := Level(Data(a))
+	if a.Past {
+		level = min(level, orange)
+	}
+	return level
+}
 
 // HasCredentials indique si les données permettent de se connecter à un compte.
 func HasCredentials(ids []string) bool { return families(ids)[Credentials] }

@@ -56,9 +56,9 @@ func Enabled(s *model.Settings) []string {
 // de l'utilisateur n'y figurent jamais. link renvoie la page de changement de mot
 // de passe d'un service, si elle est connue.
 func Compose(list []model.Alert, discreet bool, link func(model.Alert) string) model.Message {
-	m := model.Message{Title: "Nouvelle fuite de données"}
+	m := model.Message{Title: "Fuite de données"}
 	if len(list) > 1 {
-		m.Title = fmt.Sprintf("%d nouvelles fuites de données", len(list))
+		m.Title = fmt.Sprintf("%d fuites de données", len(list))
 	}
 	for i := range list {
 		m.Level = max(m.Level, risk.AlertLevel(&list[i]))

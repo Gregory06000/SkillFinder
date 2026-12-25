@@ -38,7 +38,7 @@ func TestNormalize(t *testing.T) {
 
 func TestDescribeTrieParGravite(t *testing.T) {
 	got := Describe([]string{"Names", "Passwords", "Bank account numbers", "Races", "Ethnicities"})
-	if len(got) != 4 || got[0].Label != "Mots de passe" || got[len(got)-1].Label != "Noms et prénoms" {
+	if len(got) != 4 || got[0].Label != "Mots de passe" || got[len(got)-1].Label != "Noms" {
 		t.Fatalf("ordre ou doublons inattendus : %+v", got)
 	}
 }

@@ -157,3 +157,11 @@ func Date(t time.Time) string {
 	}
 	return day + " " + MonthYear(t)
 }
+
+// Of place « de » devant un nom, avec l'élision : « de Netflix », « d'Adobe ».
+func Of(name string) string {
+	if f := Fold(name); f != "" && strings.IndexByte("aeiou", f[0]) >= 0 {
+		return "d'" + name
+	}
+	return "de " + name
+}
