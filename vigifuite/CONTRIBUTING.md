@@ -116,7 +116,7 @@ Réservé aux responsables du projet :
    git push origin vigifuite-v1.0.0
    ```
 
-3. GitHub construit les fichiers et l'image Docker, puis publie la version. Relisez les notes de version, créées automatiquement.
+3. GitHub construit les fichiers et l'image Docker, puis publie la version. Relisez les notes de version, créées automatiquement. Faute de Mac disponible, GitHub annule parfois le travail au bout d'un quart d'heure : relancez-le avec **Re-run failed jobs**.
 4. La première fois, l'image Docker est privée. Dans les paramètres du paquet `vigifuite`, ouvrez **Change visibility** et choisissez **Public** ([aide de GitHub](https://docs.github.com/fr/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)). Ce choix est définitif.
 
 Une étiquette comme `vigifuite-v1.1.0-rc1` publie une version d'essai, que les liens du README ignorent.

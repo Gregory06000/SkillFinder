@@ -46,20 +46,13 @@ jobs:
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8799/api/health
           curl --fail --silent --show-error -X POST http://127.0.0.1:8799/api/quit
           wait $!
-
-  macos:
-    name: Application macOS
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: "1.27.x"
-          cache: false
-      - run: packaging/construire.sh 0.0.0-test
-      - name: Ouverture depuis le Finder, deux fois de suite
+      # À la suite des tests plutôt qu'à part : GitHub manque parfois de Mac, et un
+      # seul suffit ainsi à chaque envoi.
+      - name: Fabrication des téléchargements
+        if: runner.os == 'macOS'
+        run: packaging/construire.sh 0.0.0-test
+      - name: Application macOS ouverte depuis le Finder, deux fois de suite
+        if: runner.os == 'macOS'
         run: |
           ditto -x -k dist/VigiFuite-macOS.zip /Applications
           lipo -info /Applications/VigiFuite.app/Contents/MacOS/vigifuite
