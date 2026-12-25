@@ -40,6 +40,8 @@ type Profile struct {
 	TwoFA    *TwoFA
 	TwoFASrc string
 	Deletion *Deletion
+	// DeletionSrc est la base d'où viennent le lien et la note de suppression.
+	DeletionSrc string
 }
 
 // Sourced est un lien accompagné de la base dont il provient.
@@ -95,7 +97,16 @@ func New(ds Dataset) *Catalog {
 			continue
 		}
 		seenDomain[r.Domains[0]], seenName[text.Fold(r.Name)] = true, true
-		for _, n := range append([]string{r.Name}, r.Aliases...) {
+		names := append([]string{r.Name}, r.Aliases...)
+		// Le complément français réunit toutes les adresses d'un service. Chacune
+		// mène à sa fiche, et les autres bases ne la proposent pas en double.
+		if r.Origin == Complement {
+			for _, d := range r.Domains[1:] {
+				seenDomain[d] = true
+				names = append(names, d)
+			}
+		}
+		for _, n := range names {
 			c.search = append(c.search, candidate{r.Name, r.Domains[0], text.Fold(n), text.Compact(n), fame[r.Domains[0]]})
 		}
 	}
@@ -160,7 +171,7 @@ func (c *Catalog) Find(domain, name string) Profile {
 			}
 		}
 		if p.Deletion == nil && r.Deletion != nil {
-			p.Deletion = r.Deletion
+			p.Deletion, p.DeletionSrc = r.Deletion, r.Origin
 		}
 		// Une fiche qui recense des méthodes l'emporte sur une fiche qui n'en
 		// recense aucune.

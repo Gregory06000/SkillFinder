@@ -117,6 +117,12 @@ func TestSearch(t *testing.T) {
 			t.Errorf("Search(%q) = %v, attendu %s en premier", q, got, want)
 		}
 	}
+	// Toutes les adresses d'un service mènent à une seule proposition.
+	for _, q := range []string{"interrail", "interrail.eu", "eurail"} {
+		if got := c.Search(q, 5); len(got) != 1 || got[0].Domain != "interrail.com" {
+			t.Errorf("Search(%q) = %v, attendu une seule proposition", q, got)
+		}
+	}
 	if got := c.Search("  ", 5); got != nil {
 		t.Errorf("une recherche vide ne doit rien proposer : %v", got)
 	}

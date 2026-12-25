@@ -4,6 +4,9 @@
 // requête réseau n'est nécessaire pour les consulter.
 package catalog
 
+// Complement est l'origine des fiches du complément français, tenu à la main.
+const Complement = "fr"
+
 // Dataset est le contenu du fichier embarqué, produit par tools/gencatalog.
 type Dataset struct {
 	Generated string            `json:"generated"` // AAAA-MM-JJ
@@ -45,7 +48,7 @@ type TwoFA struct {
 // Deletion décrit la suppression de compte.
 type Deletion struct {
 	URL        string `json:"u"`
-	Difficulty string `json:"f"` // easy, medium, hard, limited, impossible
+	Difficulty string `json:"f"` // easy, medium, hard, limited, impossible ; vide si inconnue
 	Note       string `json:"t,omitempty"`
 	NoteLang   string `json:"l,omitempty"` // fr ou en
 	Email      string `json:"e,omitempty"` // contact pour une demande par e-mail

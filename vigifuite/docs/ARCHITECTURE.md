@@ -123,7 +123,7 @@ Les messages sont enregistrés avant d'être envoyés : un arrêt de l'ordinate
 
 ## Le catalogue de liens
 
-`tools/gencatalog` réunit quatre bases en un fichier embarqué, `internal/catalog/data/catalog.json.gz` : JustDeleteMe pour la suppression de compte, 2FA Directory pour la double authentification, Apple Password Manager Resources pour les mots de passe, et un complément pour les services français (`tools/gencatalog/complement_fr.json`).
+`tools/gencatalog` réunit quatre bases en un fichier embarqué, `internal/catalog/data/catalog.json.gz` : JustDeleteMe pour la suppression de compte, 2FA Directory pour la double authentification, Apple Password Manager Resources pour les mots de passe, et un complément pour les services français (`tools/gencatalog/complement_fr.json`). Ce complément ne contient que des pages officielles, contrôlées chaque lundi sur GitHub par `tools/checklinks`.
 
 Pour chaque action, l'interface propose le premier lien disponible :
 

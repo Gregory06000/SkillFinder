@@ -56,7 +56,7 @@ La plupart des liens viennent de projets ouverts à tous. **Corrigez-les à la s
 - double authentification : [2FA Directory](https://github.com/2factorauth/twofactorauth) ;
 - changement de mot de passe : [Apple Password Manager Resources](https://github.com/apple/password-manager-resources).
 
-Les services français absents de ces bases se trouvent dans `tools/gencatalog/complement_fr.json`, à raison d'une ligne par service :
+Les services français absents de ces bases, ou à qui il y manque un lien, se trouvent dans `tools/gencatalog/complement_fr.json`, à raison d'une ligne par service :
 
 ```json
 {"n": "Exemple", "d": ["exemple.fr"], "a": ["Ancien nom"], "p": "https://www.exemple.fr/mot-de-passe", "t": {"m": ["totp", "sms"], "u": "https://www.exemple.fr/2fa"}}
@@ -68,7 +68,7 @@ Les services français absents de ces bases se trouvent dans `tools/gencatalog/c
 | `a` | Autres noms, facultatif |
 | `p` | Page pour changer le mot de passe, facultative |
 | `t` | Double authentification, facultative : méthodes (`m`) et page (`u`). Méthodes possibles : `sms`, `call`, `email`, `totp`, `u2f`, `custom-software`, `custom-hardware` |
-| `x` | Suppression du compte, facultative : page (`u`) et difficulté (`f` : `easy`, `medium`, `hard`, `limited` ou `impossible`) |
+| `x` | Suppression du compte, facultative : page (`u`), difficulté (`f` : `easy`, `medium`, `hard`, `limited` ou `impossible`), précision en une phrase (`t`) et adresse où la demander (`e`) |
 
 N'ajoutez que des pages **du site officiel**, ouvertes et vérifiées par vous-même. Lancez ensuite `go run ./tools/checklinks`, puis reconstruisez le catalogue :
 

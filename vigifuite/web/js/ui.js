@@ -161,6 +161,7 @@ export function provenance(link) {
   const parts = [];
   if (link.source === 'user') parts.push('Lien que vous avez choisi');
   else if (link.source === 'standard') parts.push('Adresse standard trouvée sur le site');
+  else if (link.source === 'fr') parts.push('Lien relevé par VigiFuite sur le site officiel');
   else if (link.source) parts.push(`Lien fourni par ${app.state.about.origins.find((o) => o.id === link.source)?.name ?? link.source}`);
   const { status, at } = link.check ?? {};
   if (status === 'ok') parts.push(`vérifié ${ago(at)}`);

@@ -50,6 +50,7 @@ type DeletionLink struct {
 	Difficulty string `json:"difficulty,omitempty"`
 	Note       string `json:"note,omitempty"`
 	NoteLang   string `json:"noteLang,omitempty"`
+	NoteSource string `json:"noteSource,omitempty"` // base qui a rédigé la note
 	Email      string `json:"email,omitempty"`
 }
 
@@ -65,7 +66,7 @@ var order = []string{"u2f", "totp", "custom-hardware", "custom-software", "email
 const Impossible = "impossible"
 
 var difficulties = map[string]string{
-	"easy": "facile", "medium": "moyenne", "hard": "difficile", "limited": "limitée", "impossible": Impossible,
+	"easy": "facile", "medium": "en plusieurs étapes", "hard": "difficile", "limited": "limitée à certains pays", "impossible": Impossible,
 }
 
 // Resolve réunit les liens d'un service : ceux de l'utilisateur d'abord, puis
@@ -110,7 +111,8 @@ func Resolve(s model.Service, c *catalog.Catalog) Set {
 
 	if d := p.Deletion; d != nil {
 		out.Deletion = DeletionLink{
-			Link: Link{URL: d.URL, Source: "jdm"}, Difficulty: difficulties[d.Difficulty], Note: d.Note, NoteLang: d.NoteLang, Email: d.Email,
+			Link: Link{URL: d.URL, Source: p.DeletionSrc}, Difficulty: difficulties[d.Difficulty],
+			Note: d.Note, NoteLang: d.NoteLang, NoteSource: p.DeletionSrc, Email: d.Email,
 		}
 	}
 	if s.Links.Deletion != "" {

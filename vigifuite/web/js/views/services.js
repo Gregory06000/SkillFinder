@@ -88,10 +88,12 @@ function twofa(s) {
 }
 
 function deletion(s) {
-  const { difficulty, note, noteLang, email } = s.links.deletion;
+  const { difficulty, note, noteLang, noteSource, email } = s.links.deletion;
   return action('deletion', s, [
-    difficulty === 'impossible' ? 'Ce service ne permet pas de supprimer son compte.' : difficulty ? `Difficulté ${difficulty}.` : 'Un compte dont vous ne vous servez plus peut fuiter un jour : mieux vaut le supprimer.',
-    note && [' JustDeleteMe précise : ', h('span', { lang: noteLang || 'fr' }, note)],
+    difficulty === 'impossible' ? 'Ce service ne permet pas de supprimer son compte.'
+      : difficulty === 'difficile' && !note ? 'Suppression difficile : il faut contacter le service client.'
+        : difficulty ? `Suppression ${difficulty}.` : 'Un compte dont vous ne vous servez plus peut fuiter un jour : mieux vaut le supprimer.',
+    note && [noteSource === 'jdm' ? ' JustDeleteMe précise : ' : ' ', h('span', { lang: noteLang || 'fr' }, note)],
     email && [' Demande par e-mail : ', h('a', { href: `mailto:${email}` }, email), '.'],
   ]);
 }

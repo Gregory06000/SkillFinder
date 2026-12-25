@@ -28,7 +28,7 @@ Gratuit, sans compte à créer, sans clé à acheter. Logiciel libre sous licenc
 - **Il surveille en continu.** Il consulte six sources publiques, toutes les heures pour la plupart : [Have I Been Pwned](https://haveibeenpwned.com), [XposedOrNot](https://xposedornot.com), [Bonjour la fuite](https://bonjourlafuite.eu.org), [ZATAZ](https://www.zataz.com), [BleepingComputer](https://www.bleepingcomputer.com) et [DataBreaches.net](https://databreaches.net).
 - **Il vous prévient une seule fois par fuite**, par une notification de l'ordinateur, Discord, Slack, Telegram ou e-mail. Vous voyez la date, les données touchées, la gravité et la fiabilité de l'information.
 - **Il vous dit quoi faire**, avec une liste d'étapes à cocher adaptée aux données volées : changer le mot de passe, activer la double authentification, faire opposition sur une carte…
-- **Il ouvre la bonne page.** Pour près de 4 000 services, il connaît au moins un lien direct : changer le mot de passe, activer la double authentification ou supprimer le compte. À défaut, il ouvre l'accueil du site.
+- **Il ouvre la bonne page.** Pour plus de 4 000 services, il connaît au moins un lien direct : changer le mot de passe, activer la double authentification ou supprimer le compte. À défaut, il ouvre l'accueil du site.
 - **Il explique**, avec des fiches courtes et sans jargon : que faire après une fuite, un compte piraté, un message suspect, une usurpation d'identité…
 
 ![Le détail d'une alerte : les étapes à gauche, ce que l'on sait à droite](docs/images/alerte.png)
@@ -356,7 +356,7 @@ Le journal de VigiFuite se télécharge dans **Réglages**, partie **Application
 VigiFuite existe grâce au travail de ces projets :
 
 - les fuites viennent de [Have I Been Pwned](https://haveibeenpwned.com) (licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr)), [XposedOrNot](https://xposedornot.com) et des sites cités plus haut ;
-- les liens d'action viennent de [JustDeleteMe](https://github.com/jdm-contrib/jdm), [2FA Directory](https://github.com/2factorauth/twofactorauth) et [Apple Password Manager Resources](https://github.com/apple/password-manager-resources) (licence MIT) ;
+- les liens d'action viennent de [JustDeleteMe](https://github.com/jdm-contrib/jdm), [2FA Directory](https://github.com/2factorauth/twofactorauth) et [Apple Password Manager Resources](https://github.com/apple/password-manager-resources) (licence MIT), complétés par les pages d'aide officielles de services français ;
 - la police [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) est conçue par le Braille Institute pour les personnes malvoyantes (licence OFL).
 
 VigiFuite est indépendant de ces projets et des services qu'il surveille. Les textes complets figurent dans [web/licences.txt](web/licences.txt).

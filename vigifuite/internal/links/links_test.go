@@ -22,6 +22,7 @@ func dataset() *catalog.Catalog {
 			{Origin: "tfa", Name: "Exemple", Domains: []string{"exemple.fr"}, TwoFA: &catalog.TwoFA{Methods: []string{"sms", "totp"}, URL: "https://exemple.fr/2fa"}},
 			{Origin: "tfa", Name: "Banque", Domains: []string{"banque.fr"}, TwoFA: &catalog.TwoFA{}},
 			{Origin: "jdm", Name: "Exemple", Domains: []string{"exemple.fr"}, Deletion: &catalog.Deletion{URL: "https://exemple.fr/supprimer", Difficulty: "hard", Note: "Écrivez au support."}},
+			{Origin: catalog.Complement, Name: "Musée", Domains: []string{"musee.fr"}, Deletion: &catalog.Deletion{URL: "https://musee.fr/compte", Note: "Bouton en bas de la page."}},
 		},
 		Passwords: map[string]string{"exemple.fr": "https://exemple.fr/mdp"},
 	})
@@ -44,6 +45,17 @@ func TestChoixDesLiens(t *testing.T) {
 	}
 	if set.Deletion.Check == nil || set.Deletion.Check.Status != StatusDead {
 		t.Errorf("vérification oubliée : %+v", set.Deletion)
+	}
+
+	museum := model.Service{Name: "Musée", Domain: "musee.fr"}
+	for s, want := range map[*model.Service]string{{Domain: "exemple.fr"}: "jdm", &museum: catalog.Complement} {
+		if d := Resolve(*s, c).Deletion; d.Source != want || d.NoteSource != want {
+			t.Errorf("%s : lien et note attribués à %q et %q, attendu %q", s.Domain, d.Source, d.NoteSource, want)
+		}
+	}
+	museum.Links.Deletion = "https://musee.fr/adieu"
+	if d := Resolve(museum, c).Deletion; d.Source != FromUser || d.NoteSource != catalog.Complement || d.Difficulty != "" {
+		t.Errorf("la note garde son origine quand l'utilisateur corrige le lien : %+v", d)
 	}
 
 	if set := Resolve(model.Service{Name: "Banque", Domain: "banque.fr"}, c); set.TwoFA.Listed || set.TwoFA.URL != "" || set.Password.URL != "" {

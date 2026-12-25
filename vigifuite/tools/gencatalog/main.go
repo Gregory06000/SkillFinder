@@ -55,7 +55,7 @@ func main() {
 		{ID: "jdm", Name: "JustDeleteMe", URL: "https://justdeleteme.xyz/fr", Licence: "MIT", Count: len(jdmRecords)},
 		{ID: "tfa", Name: "2FA Directory", URL: "https://2fa.directory/fr/", Licence: "MIT", Count: len(tfaRecords)},
 		{ID: "apple", Name: "Apple Password Manager Resources", URL: "https://github.com/apple/password-manager-resources", Licence: "MIT", Count: len(ds.Passwords)},
-		{ID: "fr", Name: "Complément français VigiFuite", Licence: "MIT", Date: ds.Generated, Count: len(fr)},
+		{ID: catalog.Complement, Name: "Complément français VigiFuite", Licence: "MIT", Date: ds.Generated, Count: len(fr)},
 	}
 	for i, dir := range []string{*jdm, *tfa, *apple} {
 		ds.Origins[i].Version, ds.Origins[i].Date = gitVersion(dir)
@@ -99,7 +99,7 @@ func readComplement() ([]catalog.Record, error) {
 		return nil, fmt.Errorf("complement_fr.json : %w", err)
 	}
 	for i := range recs {
-		recs[i].Origin = "fr"
+		recs[i].Origin = catalog.Complement
 		recs[i].Popular = true
 	}
 	return recs, nil
