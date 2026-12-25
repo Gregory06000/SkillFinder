@@ -97,6 +97,11 @@ func TestVerification(t *testing.T) {
 			t.Errorf("%s : %+v, attendu %s", path, got, want)
 		}
 	}
+	for path, want := range map[string]string{"/robot": "403", "/boucle": "trop de redirections", "/disparue": "404"} {
+		if _, answer := c.Visit(context.Background(), srv.URL+path); answer != want {
+			t.Errorf("%s : réponse %q, attendu %q", path, answer, want)
+		}
+	}
 	if got := c.Check(context.Background(), "file:///etc/passwd"); got.Status != StatusUnsure {
 		t.Errorf("seul le web est vérifié : %+v", got)
 	}

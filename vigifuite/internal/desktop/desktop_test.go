@@ -57,6 +57,9 @@ func TestDemarrageAutomatique(t *testing.T) {
 	if !a.Available() || a.Enabled() {
 		t.Fatal("le lancement automatique doit être disponible et inactif")
 	}
+	if err := a.Set(false); err != nil {
+		t.Fatalf("désactiver sans avoir activé : %v", err)
+	}
 	for range 2 {
 		if err := a.Set(true); err != nil {
 			t.Fatal(err)

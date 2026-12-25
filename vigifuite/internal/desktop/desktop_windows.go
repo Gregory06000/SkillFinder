@@ -11,6 +11,7 @@ import (
 
 var (
 	advapi32          = syscall.NewLazyDLL("advapi32.dll")
+	procCreateKey     = advapi32.NewProc("RegCreateKeyExW")
 	procSetValue      = advapi32.NewProc("RegSetValueExW")
 	procDeleteValue   = advapi32.NewProc("RegDeleteValueW")
 	procMessageBox    = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
@@ -72,10 +73,22 @@ const (
 	runName = "VigiFuite"
 )
 
-func openRun(access uint32) (syscall.Handle, error) {
+// openRun ouvre la clé du registre qui liste les programmes lancés à l'ouverture
+// de session. Elle peut manquer sur un compte Windows neuf : voir createRun.
+func openRun(access uint32) (key syscall.Handle, err error) {
 	path, _ := syscall.UTF16PtrFromString(runKey)
-	var key syscall.Handle
-	return key, syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, path, 0, access, &key)
+	err = syscall.RegOpenKeyEx(syscall.HKEY_CURRENT_USER, path, 0, access, &key)
+	return key, err
+}
+
+// createRun ouvre la même clé pour y écrire, en la créant s'il le faut.
+func createRun() (key syscall.Handle, err error) {
+	path, _ := syscall.UTF16PtrFromString(runKey)
+	code, _, _ := procCreateKey.Call(uintptr(syscall.HKEY_CURRENT_USER), uintptr(unsafe.Pointer(path)), 0, 0, 0, syscall.KEY_SET_VALUE, 0, uintptr(unsafe.Pointer(&key)), 0)
+	if code != 0 {
+		return 0, syscall.Errno(code)
+	}
+	return key, nil
 }
 
 func (a Autostart) command() (string, error) {
@@ -115,13 +128,16 @@ func (a Autostart) Enabled() bool {
 
 // Set active ou désactive le lancement automatique.
 func (a Autostart) Set(on bool) error {
-	key, err := openRun(syscall.KEY_SET_VALUE)
-	if err != nil {
-		return err
-	}
-	defer syscall.RegCloseKey(key)
 	name, _ := syscall.UTF16PtrFromString(runName)
 	if !on {
+		key, err := openRun(syscall.KEY_SET_VALUE)
+		if err == syscall.ERROR_FILE_NOT_FOUND {
+			return nil // aucun programme n'est lancé à l'ouverture de session
+		}
+		if err != nil {
+			return err
+		}
+		defer syscall.RegCloseKey(key)
 		code, _, _ := procDeleteValue.Call(uintptr(key), uintptr(unsafe.Pointer(name)))
 		if e := syscall.Errno(code); e != 0 && e != syscall.ERROR_FILE_NOT_FOUND {
 			return e
@@ -136,6 +152,11 @@ func (a Autostart) Set(on bool) error {
 	if err != nil {
 		return err
 	}
+	key, err := createRun()
+	if err != nil {
+		return err
+	}
+	defer syscall.RegCloseKey(key)
 	code, _, _ := procSetValue.Call(uintptr(key), uintptr(unsafe.Pointer(name)), 0, syscall.REG_SZ, uintptr(unsafe.Pointer(&value[0])), uintptr(len(value)*2))
 	if code != 0 {
 		return syscall.Errno(code)

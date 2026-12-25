@@ -66,22 +66,23 @@ func run() (dead int, err error) {
 	if !exists(ctx, "github.com") {
 		return 0, errors.New("pas de connexion Internet")
 	}
-	missing := each(sites, func(d string) string {
+	missing := each(sites, func(d string) (string, string) {
 		if exists(ctx, d) || exists(ctx, "www."+d) {
-			return links.StatusOK
+			return links.StatusOK, ""
 		}
-		return links.StatusDead
+		return links.StatusDead, "nom inconnu du réseau"
 	})[links.StatusDead]
 	fmt.Printf("%d sites : %d introuvables\n", len(sites), missing)
 
 	checker := links.NewChecker("VigiFuite/liens", false)
-	count := each(urls, func(u string) string { return checker.Check(ctx, u).Status })
+	count := each(urls, func(u string) (string, string) { return checker.Visit(ctx, u) })
 	fmt.Printf("%d liens : %d valides, %d non vérifiables par un robot, %d disparus\n", len(urls), count[links.StatusOK], count[links.StatusUnsure], count[links.StatusDead])
 	return missing + count[links.StatusDead], nil
 }
 
-// each contrôle des adresses, quelques-unes à la fois, et compte les résultats.
-func each(list map[string]string, check func(string) string) map[string]int {
+// each contrôle des adresses, quelques-unes à la fois, affiche celles qui posent
+// question avec la réponse obtenue, et compte les résultats.
+func each(list map[string]string, check func(string) (status, answer string)) map[string]int {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 8)
@@ -90,12 +91,12 @@ func each(list map[string]string, check func(string) string) map[string]int {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			status := check(address)
+			status, answer := check(address)
 			mu.Lock()
 			defer mu.Unlock()
 			count[status]++
 			if status != links.StatusOK {
-				fmt.Printf("%-6s %s : %s\n", status, name, address)
+				fmt.Printf("%-6s %s : %s (%s)\n", status, name, address, answer)
 			}
 		})
 	}

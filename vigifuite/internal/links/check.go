@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -82,17 +83,31 @@ func public(ip netip.Addr) bool {
 
 // Check vérifie un lien.
 func (c *Checker) Check(ctx context.Context, link string) model.LinkCheck {
-	out := model.LinkCheck{URL: link, Status: StatusUnsure, At: c.now().UTC()}
+	status, _ := c.Visit(ctx, link)
+	return model.LinkCheck{URL: link, Status: status, At: c.now().UTC()}
+}
+
+// Visit ouvre un lien et rend son état, avec la réponse du site qui l'explique :
+// un code HTTP ou une erreur.
+func (c *Checker) Visit(ctx context.Context, link string) (status, answer string) {
 	code, err := c.get(ctx, link)
+	answer = strconv.Itoa(code)
+	if err != nil {
+		answer = err.Error()
+		var e *url.Error
+		if errors.As(err, &e) {
+			answer = e.Err.Error() // sans l'adresse, déjà connue
+		}
+	}
 	var dns *net.DNSError
 	switch {
 	case code == http.StatusNotFound, code == http.StatusGone,
 		errors.As(err, &dns) && dns.IsNotFound && c.online(ctx):
-		out.Status = StatusDead
+		return StatusDead, answer
 	case err == nil && code/100 == 2:
-		out.Status = StatusOK
+		return StatusOK, answer
 	}
-	return out
+	return StatusUnsure, answer
 }
 
 // online indique si la connexion Internet fonctionne. Sans elle, certains systèmes
