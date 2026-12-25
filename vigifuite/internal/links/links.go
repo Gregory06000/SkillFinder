@@ -61,8 +61,11 @@ var methods = map[string]string{
 // Les méthodes sont présentées de la plus sûre à la moins sûre.
 var order = []string{"u2f", "totp", "custom-hardware", "custom-software", "email", "sms", "call"}
 
+// Impossible qualifie la suppression d'un compte que le service ne permet pas.
+const Impossible = "impossible"
+
 var difficulties = map[string]string{
-	"easy": "facile", "medium": "moyenne", "hard": "difficile", "limited": "limitée", "impossible": "impossible",
+	"easy": "facile", "medium": "moyenne", "hard": "difficile", "limited": "limitée", "impossible": Impossible,
 }
 
 // Resolve réunit les liens d'un service : ceux de l'utilisateur d'abord, puis
@@ -112,6 +115,9 @@ func Resolve(s model.Service, c *catalog.Catalog) Set {
 	}
 	if s.Links.Deletion != "" {
 		out.Deletion.Link = Link{URL: s.Links.Deletion, Source: FromUser}
+		if out.Deletion.Difficulty == Impossible { // l'utilisateur a trouvé comment faire
+			out.Deletion.Difficulty, out.Deletion.Note = "", ""
+		}
 	}
 
 	for kind, l := range map[string]*Link{Password: &out.Password, TwoFA: &out.TwoFA.Link, Deletion: &out.Deletion.Link} {

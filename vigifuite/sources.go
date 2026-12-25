@@ -63,7 +63,11 @@ func checkSources(ctx context.Context, conf config.Config, out io.Writer) error 
 			}
 		}
 		fmt.Fprintf(out, "✓ %s : %d entrées, %d datées, %d avec le détail des données\n", s.Name, len(list), dated, detailed)
-		fmt.Fprintf(out, "    la plus récente : %s (%s), gravité %s\n    %s\n", text.Truncate(last.Title, 100), last.Published.Format(time.DateOnly), risk.Level(last.Data).Label(), last.URL)
+		when := "date d'ajout inconnue"
+		if !last.Published.IsZero() {
+			when = last.Published.Format(time.DateOnly)
+		}
+		fmt.Fprintf(out, "    la plus récente : %s (%s), gravité %s\n    %s\n", text.Truncate(last.Title, 100), when, risk.Level(last.Data).Label(), last.URL)
 	}
 	if broken > 0 {
 		return fmt.Errorf("%d source(s) en erreur", broken)

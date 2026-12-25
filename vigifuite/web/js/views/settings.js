@@ -3,7 +3,7 @@
 import { app, call, forget } from '../api.js';
 import * as browser from '../browser.js';
 import { h } from '../dom.js';
-import { ago, day, duration, number, plural } from '../text.js';
+import { ago, day, duration, number, plural, span } from '../text.js';
 import { badge, busy, button, confirm, field, out, render, run, send, title, toast, toggle } from '../ui.js';
 
 const save = (key, body, success) => send(key, 'PATCH', 'settings', body, success);
@@ -36,7 +36,8 @@ function monitoring() {
 function state(src) {
   if (!src.enabled) return 'Désactivée';
   const seen = src.checkedAt ? `Vérifiée ${ago(src.checkedAt)}, ${plural(src.count, 'fuite ou article', 'fuites ou articles')}` : 'Pas encore vérifiée';
-  return src.error ? `${src.error}. ${seen}.` : `${seen}.`;
+  const missed = src.missed ? ` VigiFuite n’a pas pu la suivre ${span(src.missed.from, src.missed.to)} : des fuites ont pu lui échapper.` : '';
+  return `${src.error ? `${src.error}. ` : ''}${seen}.${missed}`;
 }
 
 // --- Notifications ---

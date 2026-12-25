@@ -4,7 +4,7 @@ import { app } from '../api.js';
 import { h } from '../dom.js';
 import { guide } from '../guides.js';
 import { accounts, ago, day, lower, mask, plural, sentence, upper } from '../text.js';
-import { LEVELS, badge, busy, button, icon, mark, openAlerts, out, required, send, target, title } from '../ui.js';
+import { LEVELS, badge, busy, button, excerpt, icon, mark, openAlerts, origin, out, required, send, target, title } from '../ui.js';
 
 const FILTERS = [
   ['open', 'À traiter', 'Aucune alerte à traiter. VigiFuite vous préviendra si une nouvelle fuite touche l’un de vos services.'],
@@ -114,13 +114,12 @@ function facts(a) {
 }
 
 function report(r) {
-  const name = app.state.sources.find((s) => s.id === r.source)?.name ?? r.source;
   return h('article', { class: 'report', 'data-key': `${r.source}-${r.url ?? r.title}` },
     h('h3', { lang: r.lang === 'en' ? 'en' : null }, r.title),
     h('p', { class: 'small' }, [r.date ? `Fuite du ${day(r.date)}` : r.published && `Publié le ${day(r.published)}`, r.trustLabel].filter(Boolean).join(' · ')),
     r.exposure === 'found' && h('p', { class: 'small' }, h('strong', null, 'Votre adresse figure dans cette fuite.')),
     r.exposure === 'absent' && h('p', { class: 'small' }, 'Votre adresse ne figure pas dans cette fuite.'),
     r.sensitive && h('p', { class: 'small' }, 'Site sensible : la source n’indique pas si votre adresse y figure.'),
-    r.summary && h('p', { lang: r.lang === 'en' ? 'en' : null }, r.summary),
-    r.url ? out(r.url, `Lire sur ${name}`) : h('p', { class: 'small' }, `Source : ${name}`));
+    r.summary && h('p', { lang: r.lang === 'en' ? 'en' : null }, excerpt(r.summary)),
+    origin(r));
 }

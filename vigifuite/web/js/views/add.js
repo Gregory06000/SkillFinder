@@ -2,7 +2,7 @@
 
 import { call } from '../api.js';
 import { h } from '../dom.js';
-import { busy, button, render, run } from '../ui.js';
+import { added, busy, button, render, run } from '../ui.js';
 
 const form = { name: '', domain: '', email: '', list: [], active: -1, open: false, more: false };
 let timer;
@@ -48,7 +48,7 @@ async function submit(e) {
   const name = form.name.trim();
   // Un nom identique à une suggestion désigne le même service.
   const known = form.domain ? null : form.list.find((s) => s.name.toLowerCase() === name.toLowerCase());
-  const ok = await run('add', () => call('POST', 'services', { name, domain: form.domain || known?.domain || '', email: target.email?.value ?? '' }), `${name} est maintenant surveillé.`);
+  const ok = await run('add', () => call('POST', 'services', { name, domain: form.domain || known?.domain || '', email: target.email?.value ?? '' }), ({ vague }) => added(name, vague));
   if (!ok) return;
   const email = target.email?.value ?? '';
   target.reset();

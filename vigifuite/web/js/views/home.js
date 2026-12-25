@@ -4,8 +4,8 @@
 import { app } from '../api.js';
 import { h } from '../dom.js';
 import { GUIDES } from '../guides.js';
-import { accounts, ago, lower, month, plural, sentence, until } from '../text.js';
-import { LEVELS, busy, button, icon, mark, nextStep, openAlerts, out, required, send, target } from '../ui.js';
+import { accounts, ago, lower, month, plural, sentence, span, until } from '../text.js';
+import { LEVELS, busy, button, icon, mark, nextStep, openAlerts, out, required, send, status, target, unwatched } from '../ui.js';
 import { welcome } from './welcome.js';
 
 const DAY = 24 * 3600e3;
@@ -20,7 +20,7 @@ export function home() {
 /** Résume la situation. Un doute sur la surveillance n'est jamais présenté comme rassurant. */
 export function situation(state, alerts, now = Date.now()) {
   const active = state.sources.filter((s) => s.enabled);
-  const last = Math.max(0, ...active.map((s) => Date.parse(s.checkedAt ?? 0) || 0));
+  const last = Math.max(0, ...active.map((s) => Date.parse(s.checkedAt) || 0));
   if (alerts.length) {
     const level = Math.max(...alerts.map((a) => a.level));
     const recent = alerts.filter((a) => !a.past);
@@ -70,12 +70,20 @@ function bulletin(alerts) {
           monitor.last ? `Dernière vérification ${ago(monitor.last)}. ` : '',
           monitor.paused
             ? ['Surveillance en pause. ', h('button', { type: 'button', class: 'link', onclick: () => send('pause', 'PATCH', 'settings', { paused: false }) }, 'Reprendre')]
-            : monitor.next && !monitor.running ? `Prochaine ${until(monitor.next)}.` : '')),
+            : monitor.next && !monitor.running ? `Prochaine ${until(monitor.next)}.` : ''),
+        missed()),
       h('div', { class: 'bulletin-mark' }, mark(s.level))));
 }
 
+/** Un observatoire n'a pas pu être suivi assez longtemps pour que des fuites aient échappé à VigiFuite. */
+function missed() {
+  const source = app.state.sources.find((s) => s.enabled && s.missed && s.kind === 'tracker');
+  return source && h('p', { class: 'small' }, `VigiFuite n’a pas pu suivre ${source.name} ${span(source.missed.from, source.missed.to)}. `,
+    out(source.site, 'Parcourir ses dernières fuites'));
+}
+
 function figures(alerts) {
-  const { services } = app.state;
+  const services = app.state.services.filter((s) => s.open || !s.vague); // les autres ne sont pas surveillés
   const counts = [0, 1, 2, 3].map((l) => services.filter((s) => (s.open ? Math.max(s.level, 1) : 0) === l).length);
   // Les étapes des alertes écartées ne comptent pas : personne n'a à les faire.
   const followed = app.state.alerts.filter((a) => a.status !== 'ignored').flatMap(required);
@@ -135,7 +143,7 @@ function board() {
     h('div', { class: 'head' }, h('h2', null, 'Vos services'), h('a', { href: '#/services' }, 'Gérer la liste')),
     h('ul', { class: 'cells' },
       services.map((s) => h('li', { 'data-key': s.id }, h('a', { class: 'cell', href: `#/services/${s.id}`, 'data-level': s.level },
-        mark(s.level), h('strong', null, s.name), h('span', null, s.open ? LEVELS[s.level].label : 'Aucune alerte')))),
+        mark(unwatched(s) ? 'off' : s.level), h('strong', null, s.name), h('span', null, status(s))))),
       h('li', { 'data-key': 'plus' }, h('a', { class: 'cell more', href: '#/services' }, icon('plus'), h('strong', null, 'Ajouter un service'))))));
 }
 

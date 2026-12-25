@@ -80,7 +80,7 @@ func parseHIBP(s Source, body []byte) ([]model.Incident, error) {
 			Data:      risk.Normalize(b.DataClasses),
 			Records:   max(b.PwnCount, 0),
 			Summary:   text.Truncate(text.Plain(b.Description), 900),
-			URL:       "https://haveibeenpwned.com/PwnedWebsites#" + url.PathEscape(b.Name),
+			URL:       "https://haveibeenpwned.com/Breach/" + url.PathEscape(b.Name),
 			Trust:     model.TrustConfirmed,
 			Sensitive: b.IsSensitive,
 			Stealer:   b.IsStealerLog || b.IsMalware,

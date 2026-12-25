@@ -3,7 +3,7 @@
 import { app, call, refresh } from './api.js';
 import { h, patch } from './dom.js';
 import { icon, mark } from './icons.js';
-import { ago } from './text.js';
+import { ago, host } from './text.js';
 
 export { icon, mark };
 
@@ -125,6 +125,22 @@ export function field({ id, label, help, ...props }) {
     help && h('p', { id: `${id}-aide`, class: 'help' }, help));
 }
 
+/**
+ * Lien vers la page d'où vient un signalement. XposedOrNot n'a pas de page par
+ * fuite : il renvoie vers un article d'un autre site ou, à défaut, vers son accueil.
+ */
+export function origin(report, verb = 'Lire sur ') {
+  const source = app.state.sources.find((s) => s.id === report.source);
+  const name = source?.name ?? report.source;
+  if (!report.url) return h('p', { class: 'small' }, `Source : ${name}`);
+  if (report.url === source?.site) return out(report.url, `Source : ${name}`);
+  const elsewhere = source && host(report.url) !== host(source.site);
+  return h('p', null, out(report.url, verb + (elsewhere ? host(report.url) : name)), elsewhere && h('span', { class: 'small' }, ` · signalé par ${name}`));
+}
+
+/** Résumé d'une source. Une liste de données y tient une ligne par élément. */
+export const excerpt = (text) => text.split('\n').join(' · ');
+
 // --- Liens d'action ---
 
 export const ACTIONS = {
@@ -141,7 +157,7 @@ export function target(links, action) {
 }
 
 /** Explique d'où vient un lien et s'il a été vérifié. */
-export function origin(link) {
+export function provenance(link) {
   const parts = [];
   if (link.source === 'user') parts.push('Lien que vous avez choisi');
   else if (link.source === 'standard') parts.push('Adresse standard trouvée sur le site');
@@ -152,6 +168,15 @@ export function origin(link) {
   if (status === 'dead') parts.push('page introuvable lors de la dernière vérification');
   return parts.length ? `${parts.join(', ')}.` : '';
 }
+
+/** Service sans site et au nom trop général : aucune fuite ne pourrait lui être rattachée. */
+export const unwatched = (service) => Boolean(service.vague && !service.open);
+
+/** État d'un service en quelques mots. */
+export const status = (service) => (service.open ? LEVELS[service.level].label : unwatched(service) ? 'Site à préciser' : 'Aucune alerte');
+
+/** Message affiché après l'ajout d'un service. */
+export const added = (name, vague) => (vague ? `« ${name} » est un nom trop général pour être surveillé. Ouvrez sa fiche pour préciser son site.` : `${name} est maintenant surveillé.`);
 
 /** Alertes à traiter, de la plus urgente à la moins urgente. */
 export function openAlerts() {

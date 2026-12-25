@@ -23,6 +23,7 @@ type Source struct {
 	About string        `json:"about"` // ce qu'elle apporte, en une phrase
 	URL   string        `json:"-"`     // adresse interrogée
 	Every time.Duration `json:"-"`     // délai minimal entre deux interrogations
+	Pages int           `json:"-"`     // pages du flux à relire au plus pour rattraper une absence
 
 	load loader
 }
@@ -40,7 +41,8 @@ type result struct {
 }
 
 // All renvoie les sources prises en charge. override permet de remplacer
-// l'adresse d'une source, par exemple par celle d'un miroir.
+// l'adresse d'une source, par exemple par celle d'un miroir. Avant d'en ajouter
+// une, lisez ses conditions d'utilisation : voir docs/ARCHITECTURE.md.
 func All(override func(id string) string) []Source {
 	list := []Source{
 		{
@@ -62,16 +64,10 @@ func All(override func(id string) string) []Source {
 			Every: 30 * time.Minute, load: loadFeed,
 		},
 		{
-			ID: "fuitesinfos", Name: "Fuites Infos", Kind: model.KindTracker, Lang: "fr",
-			Site: "https://fuitesinfos.fr", URL: "https://fuitesinfos.fr/feed.xml",
-			About: "Observatoire des fuites françaises, confirmées ou revendiquées.",
-			Every: 30 * time.Minute, load: loadFeed,
-		},
-		{
 			ID: "zataz", Name: "ZATAZ", Kind: model.KindPress, Lang: "fr",
 			Site: "https://www.zataz.com", URL: "https://www.zataz.com/feed/",
 			About: "Actualité française du piratage.",
-			Every: 30 * time.Minute, load: loadFeed,
+			Every: 30 * time.Minute, Pages: 5, load: loadFeed,
 		},
 		{
 			ID: "bleepingcomputer", Name: "BleepingComputer", Kind: model.KindPress, Lang: "en",
@@ -83,7 +79,7 @@ func All(override func(id string) string) []Source {
 			ID: "databreaches", Name: "DataBreaches.net", Kind: model.KindPress, Lang: "en",
 			Site: "https://databreaches.net", URL: "https://databreaches.net/feed/",
 			About: "Suivi quotidien des fuites dans le monde.",
-			Every: 30 * time.Minute, load: loadFeed,
+			Every: 30 * time.Minute, Pages: 5, load: loadFeed,
 		},
 	}
 	for i := range list {

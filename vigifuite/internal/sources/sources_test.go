@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -66,13 +68,13 @@ func TestLectureHIBP(t *testing.T) {
 
 func TestLectureXON(t *testing.T) {
 	list, err := parseXON(source(t, "xposedornot", ""), []byte(`{"status":"success","exposedBreaches":[
-	 {"breachID":"Exemple","breachedDate":"2024-05-02T00:00:00+00:00","domain":"exemple.com","exposedData":["Passwords","Email addresses"],"exposedRecords":12,"exposureDescription":"Texte","referenceURL":"","sensitive":false,"verified":true},
+	 {"breachID":"Exemple","breachedDate":"2024-05-02T00:00:00+00:00","addedDate":"2024-06-03T10:11:12+00:00","domain":"exemple.com","exposedData":["Passwords","Email addresses"],"exposedRecords":12,"exposureDescription":"Texte","referenceURL":"","sensitive":false,"verified":true},
 	 {"breachID":"Autre","breachedDate":"2023-01-01","domain":"","exposedData":"Names;Phone numbers","exposedRecords":"34","referenceURL":"javascript:alert(1)","sensitive":"Yes","verified":"No"}
 	]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 2 || list[0].Date.Year() != 2024 || list[0].Records != 12 || list[0].Trust != model.TrustConfirmed {
+	if len(list) != 2 || list[0].Date.Year() != 2024 || list[0].Published.Month() != time.June || list[0].Records != 12 || list[0].Trust != model.TrustConfirmed {
 		t.Fatalf("première fuite mal lue : %+v", list)
 	}
 	o := list[1]
@@ -119,6 +121,32 @@ func TestLectureRSS(t *testing.T) {
 	}
 	if c := list[2]; !c.Published.IsZero() || c.URL != s.Site || c.Ref == "" {
 		t.Errorf("article sans date mal lu : %+v", c)
+	}
+}
+
+func TestPastillesEtSignatures(t *testing.T) {
+	entries := []entry{
+		{id: "1", title: "🟢 Boutique Exemple", body: "Nom, prénom\nMot de passe"},
+		{id: "2", title: "🟠 Mairie d'Exemple", body: "Nom, prénom"},
+		{id: "3", title: "🔴\ufe0f Exemple Assurances", body: "IBAN"},
+		{id: "4", title: "Exemple Voyages", body: "Un vol de données a touché les clients.\nCet article Exemple Voyages est apparu en premier sur EXEMPLE.COM."},
+		{id: "5", title: "Example Corp", body: "Attackers stole names. [...]"},
+	}
+	list := feedIncidents(source(t, "bonjourlafuite", ""), entries, time.Now())
+	want := []struct {
+		title, summary string
+		trust          model.Trust
+	}{
+		{"Boutique Exemple", "Nom, prénom\nMot de passe", model.TrustConfirmed},
+		{"Mairie d'Exemple", "Nom, prénom", model.TrustClaimed},
+		{"Exemple Assurances", "IBAN", model.TrustClaimed},
+		{"Exemple Voyages", "Un vol de données a touché les clients.", model.TrustListed},
+		{"Example Corp", "Attackers stole names.", model.TrustListed},
+	}
+	for i, w := range want {
+		if in := list[i]; in.Title != w.title || in.Summary != w.summary || in.Trust != w.trust {
+			t.Errorf("%q, %q, %v ; attendu %+v", in.Title, in.Summary, in.Trust, w)
+		}
 	}
 }
 
@@ -309,5 +337,138 @@ func TestBackoff(t *testing.T) {
 			t.Fatalf("échec n° %d : l'attente doit s'allonger (%v puis %v)", n, last, d)
 		}
 		last = d
+	}
+}
+
+// pages simule un flux dont chaque page contient deux articles, un par jour, du
+// plus récent au plus ancien. lost est le nombre d'articles parus depuis la
+// première lecture.
+func pages(t *testing.T, now time.Time) (srv *httptest.Server, lost, hits *atomic.Int32, last *atomic.Int32) {
+	lost, hits, last = new(atomic.Int32), new(atomic.Int32), new(atomic.Int32)
+	last.Store(100)
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		page := 1
+		fmt.Sscan(r.URL.Query().Get("paged"), &page)
+		if page > int(last.Load()) {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		fmt.Fprint(w, `<rss><channel>`)
+		for i := range 2 {
+			age := (page-1)*2 + i
+			date := now.Add(-time.Duration(age) * 24 * time.Hour)
+			fmt.Fprintf(w, `<item><title>Exemple : fuite n° %[1]d</title><guid>g%[1]d</guid><pubDate>%[2]s</pubDate></item>`, int(lost.Load())-age, date.Format(time.RFC1123Z))
+		}
+		fmt.Fprint(w, `</channel></rss>`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, lost, hits, last
+}
+
+func TestRattrapage(t *testing.T) {
+	ctx, c, now := context.Background(), fetch.New("Test/1", 0), time.Now()
+	srv, lost, hits, last := pages(t, now)
+	s := source(t, "zataz", srv.URL)
+
+	read := func(prev Snapshot) []model.Incident {
+		t.Helper()
+		hits.Store(0)
+		res, err := loadFeed(ctx, c, s, prev, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.incidents
+	}
+
+	first := read(Snapshot{})
+	if len(first) != 2*s.Pages || int(hits.Load()) != s.Pages {
+		t.Fatalf("premier lancement : %d articles en %d requêtes", len(first), hits.Load())
+	}
+	prev := Snapshot{CheckedAt: now, Incidents: first}
+	if read(prev); hits.Load() != 1 {
+		t.Fatalf("%d requêtes alors que les articles sont connus", hits.Load())
+	}
+	lost.Store(5) // l'ordinateur est resté éteint cinq jours, un article a paru chaque jour
+	prev.CheckedAt = now.Add(-5 * 24 * time.Hour)
+	if list := read(prev); len(list) != 6 || !overlap(first, list) || hits.Load() != 3 {
+		t.Fatalf("après une absence : %d articles en %d requêtes", len(list), hits.Load())
+	}
+	if list := read(Snapshot{CheckedAt: now.Add(-60 * time.Hour), Incidents: []model.Incident{{Ref: "autre"}}}); hits.Load() != 2 {
+		t.Fatalf("la lecture doit s'arrêter à la dernière vérification : %d articles en %d requêtes", len(list), hits.Load())
+	}
+	last.Store(2)
+	if list := read(Snapshot{}); len(list) != 4 {
+		t.Fatalf("une page absente ne doit pas faire perdre les autres : %d articles", len(list))
+	}
+
+	// Certains sites ignorent le numéro de page et renvoient toujours la même.
+	same := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		fmt.Fprint(w, rssSample)
+	}))
+	defer same.Close()
+	s.URL = same.URL
+	if list := read(Snapshot{}); len(list) != 3 || hits.Load() != 2 {
+		t.Fatalf("page répétée : %d articles en %d requêtes", len(list), hits.Load())
+	}
+}
+
+func TestPeriodeManquee(t *testing.T) {
+	ctx, now := context.Background(), time.Now()
+	srv, lost, _, _ := pages(t, now)
+	src := source(t, "bonjourlafuite", srv.URL) // ce flux n'a qu'une page
+	dir := t.TempDir()
+	m, err := NewManager(dir, fetch.New("Test/1", 0), []Source{src})
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(after time.Duration) *Period {
+		snap := m.snaps[src.ID]
+		snap.CheckedAt, snap.TriedAt = snap.CheckedAt.Add(-after), snap.TriedAt.Add(-after)
+		m.snaps[src.ID] = snap
+		m.Refresh(ctx, everything, false)
+		return m.Status(everything)[0].Missed
+	}
+	if p := check(0); p != nil {
+		t.Fatalf("rien n'a pu être manqué au premier lancement : %+v", p)
+	}
+	lost.Store(1)
+	if p := check(24 * time.Hour); p != nil {
+		t.Fatalf("un article est encore connu, rien n'a été manqué : %+v", p)
+	}
+	lost.Store(8)
+	p := check(48 * time.Hour)
+	if p == nil || p.To.Sub(p.From).Round(time.Hour) != 48*time.Hour {
+		t.Fatalf("période manquée attendue : %+v", p)
+	}
+	m, _ = NewManager(dir, fetch.New("Test/1", 0), []Source{src})
+	if m.Status(everything)[0].Missed == nil {
+		t.Fatal("la période manquée doit survivre à un redémarrage")
+	}
+	m.snaps[src.ID].Missed.To = now.Add(-missedShown)
+	if m.Status(everything)[0].Missed != nil {
+		t.Fatal("la période manquée n'est rappelée que quelques jours")
+	}
+}
+
+func TestSourceRetiree(t *testing.T) {
+	dir := t.TempDir()
+	old := Source{ID: "ancienne", Kind: model.KindTracker, load: loadFeed}
+	srv, _, _, _ := pages(t, time.Now())
+	old.URL = srv.URL
+	m, err := NewManager(dir, fetch.New("Test/1", 0), []Source{old})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Refresh(context.Background(), everything, false)
+	if _, err := os.Stat(filepath.Join(dir, "ancienne.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewManager(dir, fetch.New("Test/1", 0), []Source{source(t, "zataz", "")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "ancienne.json")); !os.IsNotExist(err) {
+		t.Fatal("le cache d'une source retirée doit être effacé")
 	}
 }

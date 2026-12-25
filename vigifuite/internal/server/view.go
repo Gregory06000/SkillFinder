@@ -11,6 +11,7 @@ import (
 	"vigifuite/internal/alerts"
 	"vigifuite/internal/catalog"
 	"vigifuite/internal/links"
+	"vigifuite/internal/match"
 	"vigifuite/internal/model"
 	"vigifuite/internal/monitor"
 	"vigifuite/internal/notify"
@@ -40,7 +41,8 @@ type serviceView struct {
 	Level  model.Level `json:"level"` // gravité de ses alertes à traiter
 	Open   int         `json:"open"`  // nombre d'alertes à traiter
 	Links  links.Set   `json:"links"`
-	Custom model.Links `json:"custom"` // liens choisis par l'utilisateur
+	Custom model.Links `json:"custom"`          // liens choisis par l'utilisateur
+	Vague  bool        `json:"vague,omitempty"` // sans site et au nom trop général : impossible à surveiller
 }
 
 type alertView struct {
@@ -177,6 +179,7 @@ func (s *Server) view() stateView {
 			sets[svc.ID], index[svc.ID] = l, len(v.Services)
 			v.Services = append(v.Services, serviceView{
 				ID: svc.ID, Name: svc.Name, Domain: svc.Domain, Email: svc.Email, Since: svc.Since, Links: l, Custom: svc.Links,
+				Vague: s.vague(svc),
 			})
 		}
 		for i := range st.Alerts {
@@ -190,6 +193,10 @@ func (s *Server) view() stateView {
 		v.Settings = s.settings(&set, st)
 	})
 	return v
+}
+
+func (s *Server) vague(svc model.Service) bool {
+	return match.NewTarget(svc, s.Catalog.Find(svc.Domain, svc.Name)).Vague()
 }
 
 func (s *Server) alert(a *model.Alert, sets map[string]links.Set) alertView {
@@ -218,13 +225,16 @@ func (s *Server) alert(a *model.Alert, sets map[string]links.Set) alertView {
 	}
 	v.Absent = len(a.Reports) > 0 && absent == len(a.Reports)
 	slices.SortStableFunc(v.Reports, func(x, y reportView) int { return y.when().Compare(x.when()) })
-	for _, step := range alerts.Steps(a) {
-		v.Steps = append(v.Steps, stepView{Step: step, DoneAt: a.Done[step.ID]})
-	}
 	var ok bool
 	if v.Links, ok = sets[a.ServiceID]; !ok {
 		// Fuite trouvée grâce à l'adresse e-mail, sur un service non surveillé.
 		v.Links = links.Resolve(model.Service{Name: a.Subject, Domain: domain}, s.Catalog)
+	}
+	for _, step := range alerts.Steps(a) {
+		if step.Action == links.Deletion && v.Links.Deletion.Difficulty == links.Impossible && a.Done[step.ID].IsZero() {
+			continue // inutile de proposer ce que le service ne permet pas
+		}
+		v.Steps = append(v.Steps, stepView{Step: step, DoneAt: a.Done[step.ID]})
 	}
 	return v
 }

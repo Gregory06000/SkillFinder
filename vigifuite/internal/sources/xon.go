@@ -19,6 +19,7 @@ import (
 type xonBreach struct {
 	ID          string    `json:"breachID"`
 	Date        string    `json:"breachedDate"`
+	Added       string    `json:"addedDate"`
 	Domain      string    `json:"domain"`
 	Data        flexList  `json:"exposedData"`
 	Records     flexInt   `json:"exposedRecords"`
@@ -28,8 +29,7 @@ type xonBreach struct {
 	Verified    *flexBool `json:"verified"`
 }
 
-// loadXON télécharge la liste complète. L'API ne dit pas quand une fuite a été
-// ajoutée : le cache retient la date à laquelle il l'a vue pour la première fois.
+// loadXON télécharge la liste complète.
 func loadXON(ctx context.Context, c *fetch.Client, s Source, prev Snapshot, _ time.Time) (result, error) {
 	res, err := c.Do(ctx, fetch.Request{URL: s.URL, MaxBytes: 30 << 20, Header: conditional(prev)})
 	if err != nil {
@@ -59,10 +59,11 @@ func parseXON(s Source, body []byte) ([]model.Incident, error) {
 			Title:     text.OneLine(b.ID),
 			Domain:    cleanDomain(b.Domain),
 			Date:      parseDate(b.Date),
+			Published: parseDate(b.Added),
 			Data:      risk.Normalize(b.Data),
 			Records:   max(int64(b.Records), 0),
 			Summary:   text.Truncate(text.Plain(b.Description), 900),
-			URL:       s.Site + "/breaches",
+			URL:       s.Site,
 			Trust:     model.TrustConfirmed,
 			Sensitive: bool(b.Sensitive),
 		}

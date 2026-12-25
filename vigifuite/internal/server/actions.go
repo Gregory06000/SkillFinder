@@ -17,6 +17,7 @@ import (
 	"vigifuite/internal/model"
 	"vigifuite/internal/notify"
 	"vigifuite/internal/sources"
+	"vigifuite/internal/text"
 	"vigifuite/internal/transfer"
 )
 
@@ -43,6 +44,12 @@ func (s *Server) complete(in model.ServiceInput) model.ServiceInput {
 	}
 	if p := s.Catalog.Find("", in.Name); len(p.Domains) > 0 {
 		in.Domain = p.Domains[0]
+		for _, n := range p.Names {
+			if text.Compact(n) == text.Compact(in.Name) {
+				in.Name = n // « auchan » devient « Auchan »
+				break
+			}
+		}
 	} else if d, err := domain.Normalize(in.Name); err == nil && d != "" {
 		in.Domain = d // l'utilisateur a tapé « exemple.fr » dans le nom
 	}
@@ -74,11 +81,11 @@ func (s *Server) addService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in = s.complete(in)
-	var id string
+	var added model.Service
 	if !s.update(w, func(st *model.State) error {
 		svc, err := st.AddService(in, time.Now().UTC())
 		if err == nil {
-			id = svc.ID
+			added = *svc
 		}
 		return err
 	}) {
@@ -87,7 +94,7 @@ func (s *Server) addService(w http.ResponseWriter, r *http.Request) {
 	s.listChanged()
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusCreated)
-	reply(w, map[string]string{"id": id})
+	reply(w, map[string]any{"id": added.ID, "vague": s.vague(added)})
 }
 
 func (s *Server) updateService(w http.ResponseWriter, r *http.Request) {

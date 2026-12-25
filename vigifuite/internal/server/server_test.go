@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -226,8 +227,19 @@ func TestGestionDesServices(t *testing.T) {
 	// Un nom connu suffit : le site est retrouvé dans le catalogue.
 	a.want(201, "POST", "/api/services", `{"name":"netflix"}`)
 	a.want(201, "POST", "/api/services", `{"name":"exemple.fr"}`)
+	if body := a.want(201, "POST", "/api/services", `{"name":"Banque"}`).Body.String(); !strings.Contains(body, `"vague":true`) {
+		t.Errorf("un nom trop général doit être signalé : %s", body)
+	}
+	for _, s := range a.state().Services {
+		if s.Vague != (s.Name == "Banque") {
+			t.Errorf("%s : Vague = %v", s.Name, s.Vague)
+		}
+		if s.Vague {
+			a.want(204, "DELETE", "/api/services/"+s.ID, "")
+		}
+	}
 	a.want(201, "POST", "/api/services", `{"domain":"github.com"}`)
-	if s := a.state().Services; s[0].Domain != "netflix.com" || s[1].Domain != "exemple.fr" || s[2].Name != "GitHub" {
+	if s := a.state().Services; s[0].Domain != "netflix.com" || s[0].Name != "Netflix" || s[1].Domain != "exemple.fr" || s[2].Name != "GitHub" {
 		t.Fatalf("saisie non complétée : %+v", s)
 	}
 }
@@ -259,6 +271,25 @@ func TestSuiviDuneAlerte(t *testing.T) {
 	a.want(400, "PUT", path+"/status", `{"status":"autre"}`)
 	a.want(400, "PUT", path+"/steps/inconnue", `{"done":true}`)
 	a.want(404, "PUT", "/api/alerts/inconnue/status", `{"status":"open"}`)
+}
+
+func TestSuppressionImpossible(t *testing.T) {
+	a := launch(t, func(s *Server) {
+		s.Catalog = catalog.New(catalog.Dataset{Records: []catalog.Record{{
+			Name: "Tartempion", Domains: []string{"tartempion.fr"}, Deletion: &catalog.Deletion{Difficulty: "impossible"},
+		}}})
+	})
+	proposed := func() bool {
+		return slices.ContainsFunc(a.state().Alerts[0].Steps, func(s stepView) bool { return s.Action == links.Deletion })
+	}
+	a.want(201, "POST", "/api/services", `{"domain":"tartempion.fr"}`)
+	if proposed() {
+		t.Error("une suppression impossible ne doit pas être proposée")
+	}
+	a.want(204, "PUT", "/api/services/"+a.state().Services[0].ID, `{"name":"Tartempion","domain":"tartempion.fr","links":{"deletion":"https://tartempion.fr/supprimer"}}`)
+	if !proposed() {
+		t.Error("un lien trouvé par l'utilisateur doit être proposé")
+	}
 }
 
 func TestImportExport(t *testing.T) {

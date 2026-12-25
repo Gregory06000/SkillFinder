@@ -4,7 +4,7 @@
 import { app, call } from '../api.js';
 import { h } from '../dom.js';
 import { accounts, ago, fold, lower, sentence } from '../text.js';
-import { busy, button, icon, mark, out, render, send, title } from '../ui.js';
+import { added, busy, button, excerpt, icon, mark, origin, render, send, title } from '../ui.js';
 
 const PAGE = 30;
 let items = null;
@@ -48,20 +48,20 @@ export function news() {
 const victim = (n) => n.title.replace(/\s*[([].*$/, '').split(/\s+[:–—-]\s+/)[0].trim() || n.title;
 
 function entry(n) {
-  const source = app.state.sources.find((s) => s.id === n.source)?.name ?? n.source;
   const key = `watch-${n.source}-${n.title}`;
   const press = n.kind === 'press';
   const name = victim(n);
+  const alert = app.state.alerts.find((a) => a.reports.some((r) => r.source === n.source && r.title === n.title && r.published === n.published));
   const watched = app.state.services.some((s) => (n.domain && s.domain === n.domain) || fold(s.name) === fold(name));
   return h('li', { class: 'news-item', 'data-key': `${n.source}-${n.url ?? n.title}-${n.published}` },
     mark(press ? 'off' : n.level),
     h('div', null,
       h('h2', { lang: n.lang === 'en' && press ? 'en' : null }, n.title),
       n.data?.length > 0 && h('p', null, sentence(n.data.slice(0, 5).map((d, i) => (i ? lower(d.label) : d.label)))),
-      n.summary && !n.data?.length && h('p', { lang: n.lang === 'en' ? 'en' : null }, n.summary),
+      n.summary && !n.data?.length && h('p', { lang: n.lang === 'en' ? 'en' : null }, excerpt(n.summary)),
       h('p', { class: 'small' }, [`Publié ${ago(n.published)}`, n.records > 0 && accounts(n.records), n.domain].filter(Boolean).join(' · ')),
-      n.url && out(n.url, source)),
+      origin(n, '')),
     // Un article de presse n'a pas toujours pour titre le nom du service touché.
-    !press && (watched ? h('span', { class: 'watched' }, icon('check'), 'Dans votre liste')
-      : button('Surveiller', { class: 'button quiet', disabled: busy(key), onclick: () => send(key, 'POST', 'services', { name, domain: n.domain ?? '' }, `${name} est maintenant surveillé.`) }, 'plus')));
+    alert ? h('a', { class: 'button quiet', href: `#/alertes/${alert.id}` }, 'Voir l’alerte') : !press && (watched ? h('span', { class: 'watched' }, icon('check'), 'Dans votre liste')
+      : button('Surveiller', { class: 'button quiet', disabled: busy(key), onclick: () => send(key, 'POST', 'services', { name, domain: n.domain ?? '' }, ({ vague }) => added(name, vague)) }, 'plus')));
 }

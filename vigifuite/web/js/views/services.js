@@ -3,7 +3,7 @@
 import { app, call } from '../api.js';
 import { h } from '../dom.js';
 import { day, fold, mask, plural } from '../text.js';
-import { ACTIONS, LEVELS, badge, busy, button, confirm, field, icon, mark, origin, out, render, run, send, target, title } from '../ui.js';
+import { ACTIONS, badge, busy, button, confirm, field, icon, mark, out, provenance, render, run, send, status, target, title, unwatched } from '../ui.js';
 import { alertRow } from './alerts.js';
 import { addForm } from './add.js';
 import { exportButton, exportPanel, importButton, importPanel } from './transfer.js';
@@ -29,9 +29,9 @@ export function services() {
 
 function row(s) {
   return h('li', { class: 'service', 'data-key': s.id },
-    h('a', { class: 'service-name', href: `#/services/${s.id}` }, mark(s.level),
+    h('a', { class: 'service-name', href: `#/services/${s.id}` }, mark(unwatched(s) ? 'off' : s.level),
       h('span', null, h('strong', null, s.name), h('span', { class: 'small' }, [s.domain, s.email && (reveal ? s.email : mask(s.email))].filter(Boolean).join(' · ') || 'Site non précisé'))),
-    h('span', { class: 'service-state' }, s.open ? `${LEVELS[s.level].label}, ${plural(s.open, 'alerte', 'alertes')}` : 'Aucune alerte'),
+    h('span', { class: 'service-state' }, s.open ? `${status(s)}, ${plural(s.open, 'alerte', 'alertes')}` : status(s)),
     h('div', { class: 'service-links' }, Object.entries(ACTIONS).map(([id, a]) => {
       const link = target(s.links, id);
       // Seuls les liens directs figurent ici ; la page du service détaille les autres.
@@ -45,9 +45,11 @@ export function service(id) {
   const alerts = app.state.alerts.filter((a) => a.serviceId === id).sort((a, b) => (a.status !== 'open') - (b.status !== 'open') || (b.date ?? '').localeCompare(a.date ?? ''));
   return h('div', { class: 'wrap page' },
     h('a', { class: 'back', href: '#/services' }, icon('back'), 'Vos services'),
-    title(s.name, badge(s.level, s.open ? LEVELS[s.level].label : 'Aucune alerte')),
-    h('p', null, s.links.home ? out(s.links.home, s.domain ?? s.links.home.replace('https://', '')) : 'Site non précisé.', s.email && ` · ${s.email}`, ` · surveillé depuis le ${day(s.since)}`),
-    !s.domain && h('p', { class: 'note' }, 'Ajoutez le site de ce service pour une surveillance plus sûre : sans lui, seul le nom est recherché.'),
+    title(s.name, badge(unwatched(s) ? 'off' : s.level, status(s))),
+    h('p', null, s.links.home ? out(s.links.home, s.domain ?? s.links.home.replace('https://', '')) : 'Site non précisé.', s.email && ` · ${s.email}`, !s.vague && ` · surveillé depuis le ${day(s.since)}`),
+    !s.domain && h('p', { class: 'note' }, s.vague
+      ? 'Ce nom est trop général pour être reconnu dans les fuites publiées : ce service n’est pas surveillé. Précisez son site ci-dessous.'
+      : 'Ajoutez le site de ce service pour une surveillance plus sûre : sans lui, seul le nom est recherché.'),
     h('section', { class: 'block' },
       h('div', { class: 'head' }, h('h2', null, 'Agir sur ce compte'),
         button(busy(`links-${id}`) ? 'Vérification…' : 'Vérifier ces liens', { class: 'button quiet', disabled: busy(`links-${id}`), onclick: () => check(s) }, 'refresh')),
@@ -68,7 +70,7 @@ const check = (s) => run(`links-${s.id}`, () => call('POST', `services/${s.id}/l
 
 function action(id, s, text) {
   const link = target(s.links, id);
-  const source = link?.direct || s.links[id].check?.status === 'dead' ? origin(s.links[id]) : id !== 'twofa' && 'Page directe non recensée : cherchez « Sécurité » ou « Mon compte » sur le site.';
+  const source = link?.direct || s.links[id].check?.status === 'dead' ? provenance(s.links[id]) : id !== 'twofa' && 'Page directe non recensée : cherchez « Sécurité » ou « Mon compte » sur le site.';
   return h('li', { class: 'action' }, icon(ACTIONS[id].icon),
     h('div', null, h('h3', null, ACTIONS[id].label), h('p', null, text),
       source && h('p', { class: 'small' }, source)),

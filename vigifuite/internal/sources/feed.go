@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -39,10 +41,60 @@ func loadFeed(ctx context.Context, c *fetch.Client, s Source, prev Snapshot, now
 		return result{}, unreadable(s, err)
 	}
 	return result{
-		incidents:    feedIncidents(s, entries, now),
+		incidents:    feedIncidents(s, catchUp(ctx, c, s, prev, entries, now), now),
 		etag:         res.Header.Get("ETag"),
 		lastModified: res.Header.Get("Last-Modified"),
 	}, nil
+}
+
+// firstReach est la période relue au premier lancement.
+const firstReach = 30 * 24 * time.Hour
+
+// catchUp relit les pages précédentes du flux quand aucun de ses articles n'est
+// connu, au premier lancement ou après une absence. Une page qui manque n'est pas
+// une panne : les articles déjà lus sont gardés.
+func catchUp(ctx context.Context, c *fetch.Client, s Source, prev Snapshot, entries []entry, now time.Time) []entry {
+	since := prev.CheckedAt
+	if since.IsZero() {
+		since = now.Add(-firstReach)
+	}
+	known, seen := references(prev.Incidents), map[string]bool{}
+	reached := func(list []entry) bool {
+		return slices.ContainsFunc(list, func(e entry) bool {
+			return known[e.id] || known[e.link] || !e.date.IsZero() && e.date.Before(since)
+		})
+	}
+	for _, e := range entries {
+		seen[e.id+"\n"+e.link] = true
+	}
+	for page := 2; page <= s.Pages && !reached(entries); page++ {
+		res, err := c.Do(ctx, fetch.Request{URL: pageURL(s.URL, page)})
+		if err != nil {
+			break
+		}
+		older, _ := parseFeed(res.Body)
+		older = slices.DeleteFunc(older, func(e entry) bool { return seen[e.id+"\n"+e.link] })
+		if len(older) == 0 {
+			break // le site ne propose pas d'autres pages
+		}
+		for _, e := range older {
+			seen[e.id+"\n"+e.link] = true
+		}
+		entries = append(entries, older...)
+	}
+	return entries
+}
+
+// pageURL suit la convention de WordPress, qu'utilisent les sites concernés.
+func pageURL(feed string, page int) string {
+	u, err := url.Parse(feed)
+	if err != nil {
+		return feed
+	}
+	q := u.Query()
+	q.Set("paged", strconv.Itoa(page))
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 // conditional prépare une requête qui n'aboutit que si le contenu a changé.
@@ -239,7 +291,9 @@ func feedIncidents(s Source, entries []entry, now time.Time) []model.Incident {
 	seen := map[string]bool{}
 	var out []model.Incident
 	for _, e := range entries {
-		title := text.Truncate(e.title, 240)
+		body := footer.ReplaceAllString(e.body, "")
+		name, trust := mark(e.title)
+		title := text.Truncate(name, 240)
 		if strings.IndexFunc(title, unicode.IsLetter) < 0 {
 			continue
 		}
@@ -247,9 +301,9 @@ func feedIncidents(s Source, entries []entry, now time.Time) []model.Incident {
 			Source: s.ID, Kind: s.Kind, Lang: s.Lang,
 			Ref:     reference(e, seen),
 			Title:   title,
-			Data:    risk.Detect(e.title + "\n" + e.body),
+			Data:    risk.Detect(e.title + "\n" + body),
 			Records: countPeople(e.title),
-			Summary: text.Truncate(e.body, 600),
+			Summary: text.Truncate(body, 600),
 			URL:     s.Site,
 			Trust:   model.TrustReported,
 		}
@@ -265,14 +319,34 @@ func feedIncidents(s Source, entries []entry, now time.Time) []model.Incident {
 		about := text.Fold(e.title)
 		if s.Kind == model.KindTracker {
 			in.Trust = model.TrustListed
-			about += "\n" + text.Fold(e.body)
+			about += "\n" + text.Fold(body)
 		}
 		if claimed.MatchString(about) && !confirmed.MatchString(text.Fold(e.title)) {
 			in.Trust = model.TrustClaimed
 		}
+		if trust != 0 {
+			in.Trust = trust
+		}
 		out = append(out, in)
 	}
 	return out
+}
+
+// footer est la signature que WordPress ajoute aux résumés, ou la marque d'un
+// texte coupé.
+var footer = regexp.MustCompile(`(?s)\s*(?:Cet article .{0,400}est apparu en premier sur|The post .{0,400}appeared first on)\s.*$|\s*\[(?:\.{3}|…)\]\s*$`)
+
+// marks traduit la pastille que Bonjour la fuite place devant le nom de la
+// victime : fuite confirmée, revendication crédible ou peu fiable.
+var marks = map[rune]model.Trust{'🟢': model.TrustConfirmed, '🟠': model.TrustClaimed, '🔴': model.TrustClaimed}
+
+// mark sépare un titre de sa pastille.
+func mark(title string) (string, model.Trust) {
+	r, size := utf8.DecodeRuneInString(title)
+	if trust, ok := marks[r]; ok {
+		return strings.TrimLeft(title[size:], "\ufe0f "), trust
+	}
+	return title, 0
 }
 
 // reference choisit un identifiant stable et unique dans le flux.

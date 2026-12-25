@@ -42,6 +42,15 @@ export function month(date) {
   return new Date(date).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', ...zone(date) });
 }
 
+/** « du 28 novembre au 1er décembre », ou « le 3 décembre » si tout tient dans la journée. */
+export function span(from, to) {
+  const [a, b] = [new Date(from), new Date(to)];
+  const text = (d, options) => d.toLocaleDateString('fr-FR', options).replace(/^1(?= |$)/, '1er');
+  const end = text(b, { day: 'numeric', month: 'long' });
+  if (midnight(a).getTime() === midnight(b).getTime()) return `le ${end}`;
+  return `du ${text(a, a.getMonth() === b.getMonth() ? { day: 'numeric' } : { day: 'numeric', month: 'long' })} au ${end}`;
+}
+
 const MINUTE = 60e3, HOUR = 60 * MINUTE;
 
 const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -85,9 +94,12 @@ export function mask(email) {
 // Un nom de site (« rendez-vous.fr ») est laissé tel quel, pour rester copiable.
 const HYPHEN = /(?<=\p{L})-(?=(?:mails?|je|tu|ils?|elles?|on|nous|vous|les?|la|lui|leur|en|y|moi|ce|ci|là)(?!\.?\p{L}))/giu;
 
-/** Typographie française : apostrophes courbes, ponctuation jamais seule à la ligne. */
+/** Nom du site d'une adresse : « https://www.exemple.fr/page » → « exemple.fr ». */
+export const host = (url) => /^https?:\/\/(?:www\.)?([^/:?#]+)/i.exec(url)?.[1].toLowerCase() ?? '';
+
+/** Typographie française : apostrophes courbes, ponctuation jamais seule à la ligne, nombres jamais coupés. */
 export const typo = (s) => (s.includes('@') ? s // une adresse doit rester exacte
-  : s.replace(/(\p{L})'(?=\p{L})/gu, '$1’').replace(/ (?=[?!:;»])/g, '\u00a0').replace(/« /g, '«\u00a0').replace(HYPHEN, '-\u2060'));
+  : s.replace(/(\p{L})'(?=\p{L})/gu, '$1’').replace(/ (?=[?!:;»])/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/(?<=\d) (?=\d{3}(?!\d))/g, '\u00a0').replace(HYPHEN, '-\u2060'));
 
 /** Texte sans accents ni majuscules, pour les recherches. */
 export const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -20,14 +21,22 @@ import (
 const (
 	// snapshotFormat change quand la lecture des sources évolue : les réponses
 	// en cache sont alors redemandées en entier.
-	snapshotFormat = 1
+	snapshotFormat = 2
 
 	retention    = 400 * 24 * time.Hour // articles gardés après leur disparition du flux
 	maxPerSource = 5000
 
 	manualGap = 5 * time.Minute // délai minimal entre deux vérifications demandées par l'utilisateur
 	maxDelay  = 6 * time.Hour   // attente maximale après des échecs répétés
+
+	missedShown = 3 * 24 * time.Hour // durée pendant laquelle une période manquée est rappelée
 )
+
+// Period est un intervalle de temps.
+type Period struct {
+	From time.Time `json:"from"`
+	To   time.Time `json:"to"`
+}
 
 // Snapshot est la dernière réponse connue d'une source.
 type Snapshot struct {
@@ -42,7 +51,8 @@ type Snapshot struct {
 	Limited      bool             `json:"limited,omitempty"`  // le site a demandé de patienter
 	Failures     int              `json:"failures,omitempty"`
 	Error        string           `json:"error,omitempty"`
-	Incidents    []model.Incident `json:"-"` // enregistrés dans un fichier à part
+	Missed       *Period          `json:"missed,omitempty"` // dernière période dont des articles ont pu échapper
+	Incidents    []model.Incident `json:"-"`                // enregistrés dans un fichier à part
 }
 
 // Status décrit l'état d'une source pour l'interface.
@@ -53,6 +63,7 @@ type Status struct {
 	RetryAt   time.Time `json:"retryAt,omitzero"`
 	Error     string    `json:"error,omitempty"`
 	Count     int       `json:"count"`
+	Missed    *Period   `json:"missed,omitempty"`
 }
 
 // Manager tient à jour le cache de toutes les sources. Ce cache ne contient que
@@ -77,6 +88,11 @@ func NewManager(dir string, client *fetch.Client, list []Source) (*Manager, erro
 	metas := map[string]Snapshot{}
 	if err := readJSON(m.metaPath(), &metas); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Warn("cache des sources illisible, il sera reconstruit", "erreur", err)
+	}
+	for id := range metas {
+		if !slices.ContainsFunc(list, func(s Source) bool { return s.ID == id }) && filepath.Base(id) == id {
+			os.Remove(m.incidentsPath(id)) // source retirée de l'application
+		}
 	}
 	for _, s := range list {
 		snap := metas[s.ID]
@@ -173,6 +189,10 @@ func (m *Manager) refresh(ctx context.Context, s Source) (changed bool) {
 		next.Failures, next.Error, next.RetryAt, next.Limited = 0, "", time.Time{}, false
 		next.Format = snapshotFormat
 		if !res.unchanged {
+			if s.Kind != model.KindDatabase && len(prev.Incidents) > 0 && !overlap(prev.Incidents, res.incidents) {
+				// Le flux a été entièrement renouvelé depuis la dernière lecture.
+				next.Missed = &Period{prev.CheckedAt, now}
+			}
 			next.Incidents = merge(prev, res.incidents, s.Kind, now)
 			next.ETag, next.LastModified, next.Marker, next.FullAt = res.etag, res.lastModified, res.marker, now
 			if err := writeJSON(m.incidentsPath(s.ID), next.Incidents); err != nil {
@@ -197,6 +217,20 @@ func backoff(failures int) time.Duration {
 		d = min(5*time.Minute<<(failures-1), maxDelay)
 	}
 	return d + rand.N(d/5)
+}
+
+// overlap indique si deux listes ont une fuite en commun.
+func overlap(a, b []model.Incident) bool {
+	known := references(a)
+	return slices.ContainsFunc(b, func(in model.Incident) bool { return known[in.Ref] })
+}
+
+func references(list []model.Incident) map[string]bool {
+	refs := make(map[string]bool, len(list))
+	for _, in := range list {
+		refs[in.Ref] = true
+	}
+	return refs
 }
 
 // merge complète la nouvelle réponse avec ce que le cache savait déjà.
@@ -257,10 +291,14 @@ func (m *Manager) Status(enabled func(string) bool) []Status {
 	out := make([]Status, 0, len(m.list))
 	for _, s := range m.list {
 		snap := m.snaps[s.ID]
-		out = append(out, Status{
+		st := Status{
 			Source: s, Enabled: enabled(s.ID), CheckedAt: snap.CheckedAt, RetryAt: snap.RetryAt,
 			Error: snap.Error, Count: len(snap.Incidents),
-		})
+		}
+		if snap.Missed != nil && time.Since(snap.Missed.To) < missedShown {
+			st.Missed = snap.Missed
+		}
+		out = append(out, st)
 	}
 	return out
 }
