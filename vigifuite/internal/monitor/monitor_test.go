@@ -33,6 +33,7 @@ type internet struct {
 	refuse   int      // code renvoyé par Discord, 0 pour accepter
 	emails   map[string][]string
 	asked    []string
+	during   func() // appelée pendant la recherche d'une adresse
 }
 
 func (n *internet) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -47,6 +48,9 @@ func (n *internet) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/hibp/subscription/status":
 		fmt.Fprint(w, `{"SubscriptionName":"Core 1","Rpm":60000}`)
 	case strings.HasPrefix(r.URL.Path, "/hibp/breachedaccount/"):
+		if n.during != nil {
+			n.during()
+		}
 		list, ok := n.emails[strings.TrimPrefix(r.URL.Path, "/hibp/breachedaccount/")]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
@@ -287,6 +291,16 @@ func TestNotificationReessayee(t *testing.T) {
 	if e.deliver(ctx); len(e.state().Outbox) != 0 {
 		t.Fatal("un refus définitif doit abandonner l'envoi")
 	}
+
+	// Un canal désactivé n'envoie rien, et ne prétend pas l'avoir fait.
+	_ = e.Store.Update(func(st *model.State) error {
+		st.Outbox, st.Channels = []model.Delivery{{ID: "y", Channel: notify.Slack}}, nil
+		return nil
+	})
+	e.deliver(ctx)
+	if st := e.state(); len(st.Outbox) != 0 || len(st.Channels) != 0 {
+		t.Fatalf("message d'un canal désactivé : %+v, %+v", st.Outbox, st.Channels)
+	}
 }
 
 func TestRechercheDesAdresses(t *testing.T) {
@@ -320,6 +334,16 @@ func TestRechercheDesAdresses(t *testing.T) {
 		if strings.Contains(p, "breachedaccount") {
 			t.Fatal("une adresse ne doit pas être recherchée de nouveau sans raison")
 		}
+	}
+
+	// L'utilisateur retire son adresse pendant qu'elle est recherchée.
+	_ = e.Store.Update(func(st *model.State) error { st.Emails = nil; return nil })
+	b.net.during = func() {
+		_ = e.Store.Update(func(st *model.State) error { return st.RemoveService(st.Services[0].ID) })
+	}
+	e.cycle(ctx, true)
+	if st := e.state(); len(st.Services)+len(st.Emails)+len(st.Alerts) != 0 {
+		t.Fatalf("une adresse retirée est revenue : %+v, %+v", st.Emails, st.Alerts)
 	}
 }
 

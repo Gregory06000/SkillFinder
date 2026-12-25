@@ -2,6 +2,8 @@ package store
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -91,6 +93,33 @@ func TestPasDEcritureInutile(t *testing.T) {
 	}
 	if v.writes != 1 || s.Revision() != rev {
 		t.Fatalf("écriture inutile : %d écritures, révision %d puis %d", v.writes, rev, s.Revision())
+	}
+}
+
+func TestEffacementComplet(t *testing.T) {
+	dir := t.TempDir()
+	v, err := vault.Open(vault.Options{Dir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := Open(v)
+	for _, name := range []string{"Netflix", "Deezer"} {
+		if err := s.Update(add(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Reset(); err != nil || count(s) != 0 {
+		t.Fatalf("%v, %d service(s)", err, count(s))
+	}
+	// Sans le coffre principal, c'est la copie de secours qui est relue.
+	if err := os.Remove(filepath.Join(dir, "coffre.json")); err != nil {
+		t.Fatal(err)
+	}
+	if v, err = vault.Open(vault.Options{Dir: dir}); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = Open(v); err != nil || count(s) != 0 {
+		t.Fatalf("la copie de secours contient encore les données effacées : %v, %d service(s)", err, count(s))
 	}
 }
 

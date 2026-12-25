@@ -31,14 +31,25 @@ func (e *Engine) deliver(ctx context.Context) {
 	set := e.Settings()
 	active := notify.Enabled(&set)
 	for _, d := range due {
-		var err error
-		if slices.Contains(active, d.Channel) {
-			err = e.Sender.Send(ctx, d.Channel, &set, d.Message)
-			if ctx.Err() != nil {
-				return // arrêt de l'application : l'envoi reprendra au prochain lancement
-			}
+		if !slices.Contains(active, d.Channel) {
+			e.drop(d) // canal désactivé entre-temps
+			continue
+		}
+		err := e.Sender.Send(ctx, d.Channel, &set, d.Message)
+		if ctx.Err() != nil {
+			return // arrêt de l'application : l'envoi reprendra au prochain lancement
 		}
 		e.settle(d, err)
+	}
+}
+
+// drop retire un message de la file sans l'envoyer.
+func (e *Engine) drop(d model.Delivery) {
+	if err := e.Store.Update(func(st *model.State) error {
+		st.Outbox = slices.DeleteFunc(st.Outbox, func(x model.Delivery) bool { return x.ID == d.ID })
+		return nil
+	}); err != nil {
+		slog.Error("message non retiré de la file", "erreur", err)
 	}
 }
 

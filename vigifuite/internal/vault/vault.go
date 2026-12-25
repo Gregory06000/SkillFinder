@@ -41,6 +41,7 @@ const (
 	vaultFile = "coffre.json"
 	keyFile   = "coffre.cle"
 	keyPrefix = "vigifuite-cle-v1"
+	rawKey    = "brute" // clé enregistrée telle quelle, protégée par les droits du fichier
 )
 
 // Erreurs que l'application traduit en message d'aide.
@@ -76,6 +77,7 @@ type Vault struct {
 	mu      sync.Mutex
 	path    string
 	keyPath string
+	keyMode string // protection de la clé : dpapi ou brute
 	kdf     kdfHeader
 	aead    cipher.AEAD
 	content []byte // contenu déchiffré à l'ouverture ; nil pour un coffre neuf
@@ -130,11 +132,11 @@ func (v *Vault) Content() []byte { return v.content }
 
 // Protection décrit la protection en place, pour l'afficher à l'utilisateur.
 func (v *Vault) Protection() string {
-	if v.kdf.Name == kdfPBKDF2 {
+	switch {
+	case v.kdf.Name == kdfPBKDF2:
 		return "passphrase"
-	}
-	if keyProtection == "dpapi" {
-		return "dpapi"
+	case v.keyMode != rawKey:
+		return v.keyMode
 	}
 	return "keyfile"
 }
@@ -217,7 +219,7 @@ func (v *Vault) decryptFile(path, passphrase string) (*envelope, cipher.AEAD, []
 			return nil, nil, nil, err
 		}
 	case kdfKeyFile:
-		key, err := readKey(v.keyPath)
+		key, err := v.readKey()
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, nil, fmt.Errorf("%w (%s)", ErrKeyMissing, v.keyPath)
 		} else if err != nil {
@@ -262,12 +264,12 @@ func (v *Vault) migrateToPassphrase(plain []byte) error {
 // loadOrCreateKey n'est appelée que pour un coffre neuf : une clé manquante alors
 // qu'un coffre existe est signalée plus tôt par ErrKeyMissing.
 func (v *Vault) loadOrCreateKey() ([]byte, error) {
-	key, err := readKey(v.keyPath)
+	key, err := v.readKey()
 	if err == nil || !errors.Is(err, fs.ErrNotExist) {
 		return key, err
 	}
 	key = randomBytes(keySize)
-	mode, blob := "brute", key
+	mode, blob := rawKey, key
 	if protected, err := protectKey(key); err != nil {
 		slog.Warn("protection de la clé par le système indisponible", "erreur", err)
 	} else if protected != nil {
@@ -280,10 +282,12 @@ func (v *Vault) loadOrCreateKey() ([]byte, error) {
 	if err := writeSynced(v.keyPath, []byte(line)); err != nil {
 		return nil, fmt.Errorf("création du fichier de clé : %w", err)
 	}
+	v.keyMode = mode
 	return key, nil
 }
 
-func readKey(path string) ([]byte, error) {
+func (v *Vault) readKey() ([]byte, error) {
+	path := v.keyPath
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -296,7 +300,7 @@ func readKey(path string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("fichier de clé invalide : %w", err)
 	}
-	if parts[1] != "brute" {
+	if parts[1] != rawKey {
 		if key, err = unprotectKey(parts[1], key); err != nil {
 			return nil, fmt.Errorf("la clé est liée à un autre compte utilisateur ou à un autre ordinateur : %w", err)
 		}
@@ -304,6 +308,7 @@ func readKey(path string) ([]byte, error) {
 	if len(key) != keySize {
 		return nil, fmt.Errorf("fichier de clé invalide : %s", path)
 	}
+	v.keyMode = parts[1]
 	return key, nil
 }
 

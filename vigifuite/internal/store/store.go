@@ -80,6 +80,26 @@ func (s *Store) Update(fn func(*model.State) error) error {
 	return nil
 }
 
+// Reset efface toutes les données. Le coffre garde la version précédente comme
+// copie de secours : une seconde écriture efface aussi celle-ci.
+func (s *Store) Reset() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	blank := model.NewState()
+	raw, err := json.Marshal(blank)
+	if err != nil {
+		return err
+	}
+	for range 2 {
+		if err := s.vault.Write(raw); err != nil {
+			return fmt.Errorf("enregistrement impossible : %w", err)
+		}
+		s.state, s.saved = blank, raw
+	}
+	s.revision++
+	return nil
+}
+
 // Revision change à chaque modification enregistrée.
 func (s *Store) Revision() uint64 {
 	s.mu.RLock()

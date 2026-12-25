@@ -361,11 +361,13 @@ func (s *Server) getLog(w http.ResponseWriter, _ *http.Request) {
 // reset efface toutes les données de l'utilisateur. Le cache des sources, qui ne
 // contient que des informations publiques, est conservé.
 func (s *Server) reset(w http.ResponseWriter, _ *http.Request) {
-	if s.update(w, func(st *model.State) error { *st = *model.NewState(); return nil }) {
-		slog.Info("données effacées à la demande de l'utilisateur")
-		s.Engine.SourcesChanged()
-		w.WriteHeader(http.StatusNoContent)
+	if err := s.Store.Reset(); err != nil {
+		unsaved(w, err)
+		return
 	}
+	slog.Info("données effacées à la demande de l'utilisateur")
+	s.Engine.SourcesChanged()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) quit(w http.ResponseWriter, _ *http.Request) {

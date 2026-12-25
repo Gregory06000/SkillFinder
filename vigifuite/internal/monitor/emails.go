@@ -76,6 +76,9 @@ func (e *Engine) checkEmails(ctx context.Context, set model.Settings) {
 			return // les adresses restantes attendront le prochain tour
 		}
 		saveErr := e.Store.Update(func(st *model.State) error {
+			if !st.Uses(email) {
+				return nil // retirée par l'utilisateur pendant la recherche
+			}
 			if st.Emails == nil {
 				st.Emails = map[string]model.EmailCheck{}
 			}

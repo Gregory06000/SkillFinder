@@ -60,6 +60,12 @@ func TestAccesDepuisLeReseau(t *testing.T) {
 	if !slices.Equal(c.AllowedHosts, []string{"nas.local", "192.168.1.10"}) || c.URL(8787) != "http://127.0.0.1:8787/" {
 		t.Fatalf("%+v", c)
 	}
+	if got := c.Hosts(); !slices.Equal(got, c.AllowedHosts) {
+		t.Errorf("0.0.0.0 n'est pas un nom à autoriser : %v", got)
+	}
+	if got := load(t, "ALLOWED_HOSTS", "nas.local", "HOST", "192.168.1.10").Hosts(); !slices.Equal(got, []string{"192.168.1.10", "nas.local"}) {
+		t.Errorf("l'adresse d'écoute doit être acceptée : %v", got)
+	}
 }
 
 func TestReglagesImposes(t *testing.T) {

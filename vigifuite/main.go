@@ -198,7 +198,7 @@ func launch(ctx context.Context, conf config.Config) (err error) {
 	ui := &server.Server{
 		Store: data, Engine: engine, Catalog: known, Links: links.NewChecker(agent(), false), Web: pages,
 		Version: versionName(), Protection: safe.Protection(), Locked: conf.Overrides.Locked,
-		Hosts: conf.AllowedHosts, Password: conf.Password, Log: journal.Content,
+		Hosts: conf.Hosts(), Password: conf.Password, Log: journal.Content,
 	}
 	if !conf.Managed {
 		ui.Quit = cancel

@@ -130,6 +130,15 @@ func (c Config) Validate() error {
 	return nil
 }
 
+// Hosts liste les noms sous lesquels l'interface peut être ouverte, en plus de
+// ceux de la machine locale. L'adresse d'écoute en fait partie.
+func (c Config) Hosts() []string {
+	if ip, err := netip.ParseAddr(c.Host); err == nil && ip.IsUnspecified() {
+		return c.AllowedHosts
+	}
+	return append([]string{strings.ToLower(c.Host)}, c.AllowedHosts...)
+}
+
 func loopback(host string) bool {
 	if host == "localhost" {
 		return true

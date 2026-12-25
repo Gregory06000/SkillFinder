@@ -153,6 +153,9 @@ func Permanent(err error) bool {
 
 var errRefused = errors.New("refusé")
 
+// refused crée une erreur définitive.
+func refused(message string) error { return &sendError{message, errRefused} }
+
 // Plain écrit un message en texte simple.
 func Plain(m model.Message) string {
 	var b strings.Builder

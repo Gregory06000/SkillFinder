@@ -51,7 +51,7 @@ func sendMail(ctx context.Context, m model.Mail, msg model.Message) error {
 		encrypted = true
 	}
 	if !encrypted && !isLocal(m.Host) {
-		return fmt.Errorf("%w : E-mail : ce serveur ne propose pas de connexion chiffrée, l'envoi est annulé", errRefused)
+		return refused("E-mail : ce serveur ne propose pas de connexion chiffrée, l'envoi est annulé")
 	}
 
 	if m.Username != "" {
@@ -150,9 +150,9 @@ func mailError(step string, err error) error {
 	case errors.As(err, &cert):
 		return errors.New("E-mail : le certificat du serveur n'est pas valide")
 	case errors.As(err, &te) && step == "identification":
-		return fmt.Errorf("%w : E-mail : identifiant ou mot de passe refusé (certains fournisseurs exigent un mot de passe d'application)", errRefused)
+		return refused("E-mail : identifiant ou mot de passe refusé (certains fournisseurs exigent un mot de passe d'application)")
 	case errors.As(err, &te) && te.Code >= 500:
-		return fmt.Errorf("%w : E-mail : le serveur a refusé le message (%s, code %d)", errRefused, step, te.Code)
+		return refused(fmt.Sprintf("E-mail : le serveur a refusé le message (%s, code %d)", step, te.Code))
 	}
 	return fmt.Errorf("E-mail : échec de l'envoi (%s)", step)
 }

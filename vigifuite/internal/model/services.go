@@ -197,6 +197,11 @@ func (s *State) forgetEmails() {
 	s.Alerts = kept
 }
 
+// Uses indique si une adresse (sous la forme d'EmailKey) figure dans la liste.
+func (s *State) Uses(email string) bool {
+	return slices.ContainsFunc(s.Services, func(o Service) bool { return EmailKey(o.Email) == email })
+}
+
 // EmailKey est la forme d'une adresse utilisée pour les comparaisons.
 func EmailKey(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 

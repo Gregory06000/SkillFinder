@@ -5,7 +5,7 @@ package vault
 import "errors"
 
 // Hors Windows, la clé repose sur les droits du fichier (0600).
-const keyProtection = "brute"
+const keyProtection = rawKey
 
 func protectKey([]byte) ([]byte, error) { return nil, nil }
 

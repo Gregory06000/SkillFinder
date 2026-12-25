@@ -220,12 +220,16 @@ func (s *Server) update(w http.ResponseWriter, fn func(*model.State) error) bool
 	case refused != nil:
 		fail(w, http.StatusBadRequest, refused.Error())
 	case err != nil:
-		slog.Error("modification non enregistrée", "erreur", err)
-		fail(w, http.StatusInternalServerError, "la modification n'a pas pu être enregistrée. Vérifiez l'espace disponible et les droits du dossier de données")
+		unsaved(w, err)
 	default:
 		return true
 	}
 	return false
+}
+
+func unsaved(w http.ResponseWriter, err error) {
+	slog.Error("modification non enregistrée", "erreur", err)
+	fail(w, http.StatusInternalServerError, "la modification n'a pas pu être enregistrée. Vérifiez l'espace disponible et les droits du dossier de données")
 }
 
 // evaluate recalcule les alertes après une modification de la liste.

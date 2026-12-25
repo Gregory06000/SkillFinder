@@ -71,7 +71,7 @@ const telegramLimit = 4096
 
 func (s *Sender) telegram(ctx context.Context, t model.Telegram, m model.Message) error {
 	if t.ChatID == "" {
-		return fmt.Errorf("%w : aucune conversation Telegram choisie", errRefused)
+		return refused("Telegram : aucune conversation choisie")
 	}
 	esc := html.EscapeString
 	out := badge(m.Level) + " <b>" + esc(m.Title) + "</b>\n"
