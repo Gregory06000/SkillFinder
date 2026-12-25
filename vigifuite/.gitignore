@@ -1,0 +1,15 @@
+# Binaires et archives produits localement
+/vigifuite
+/vigifuite.exe
+/dist/
+*.syso
+
+# Données personnelles : ne jamais les publier
+/data/
+coffre.json*
+coffre.cle
+.env
+
+# Outils
+/node_modules/
+.DS_Store
