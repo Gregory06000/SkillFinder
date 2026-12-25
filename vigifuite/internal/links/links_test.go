@@ -2,6 +2,8 @@ package links
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
@@ -86,15 +88,30 @@ func TestVerification(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 		case "/boucle":
 			http.Redirect(w, r, "/boucle", http.StatusFound)
+		case "/cookie":
+			if _, err := r.Cookie("vu"); err != nil {
+				http.SetCookie(w, &http.Cookie{Name: "vu", Value: "1"})
+				http.Redirect(w, r, "/cookie", http.StatusFound)
+			}
+		case "/sans-memoire":
+			if len(r.Cookies()) > 0 {
+				w.WriteHeader(http.StatusForbidden)
+			}
+			http.SetCookie(w, &http.Cookie{Name: "suivi", Value: "1"})
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	defer srv.Close()
 	c := checker(srv)
-	for path, want := range map[string]string{"/ok": StatusOK, "/redirige": StatusOK, "/robot": StatusUnsure, "/boucle": StatusUnsure, "/disparue": StatusDead} {
+	for path, want := range map[string]string{"/ok": StatusOK, "/redirige": StatusOK, "/cookie": StatusOK, "/robot": StatusUnsure, "/boucle": StatusUnsure, "/disparue": StatusDead} {
 		if got := c.Check(context.Background(), srv.URL+path); got.Status != want || got.At.IsZero() {
 			t.Errorf("%s : %+v, attendu %s", path, got, want)
+		}
+	}
+	for range 2 {
+		if got := c.Check(context.Background(), srv.URL+"/sans-memoire"); got.Status != StatusOK {
+			t.Error("un cookie ne doit pas être gardé d'une vérification à l'autre")
 		}
 	}
 	for path, want := range map[string]string{"/robot": "403", "/boucle": "trop de redirections", "/disparue": "404"} {
@@ -104,6 +121,20 @@ func TestVerification(t *testing.T) {
 	}
 	if got := c.Check(context.Background(), "file:///etc/passwd"); got.Status != StatusUnsure {
 		t.Errorf("seul le web est vérifié : %+v", got)
+	}
+}
+
+func TestAncienChiffrement(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	srv.TLS = &tls.Config{MaxVersion: tls.VersionTLS12, CipherSuites: []uint16{tls.TLS_RSA_WITH_AES_128_GCM_SHA256}}
+	srv.StartTLS()
+	defer srv.Close()
+	c := NewChecker("Test/1", true)
+	roots := x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
+	c.client.Transport.(guard).direct.(*http.Transport).TLSClientConfig.RootCAs = roots
+	if status, answer := c.Visit(context.Background(), srv.URL); status != StatusOK {
+		t.Errorf("site ancien mais ouvert par les navigateurs : %s, %s", status, answer)
 	}
 }
 

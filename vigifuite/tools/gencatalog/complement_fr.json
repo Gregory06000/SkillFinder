@@ -116,7 +116,7 @@
   {"n": "I-CAD", "d": ["i-cad.fr"]},
 
   {"n": "Alan", "d": ["alan.com"], "t": {"m": ["email"], "u": "https://alan.com/fr-fr/privacy/securite-protection-donnee"}},
-  {"n": "MGEN", "d": ["mgen.fr"], "p": "https://connect.mgen.fr/mot-de-passe-oublie/", "t": {"m": ["email", "sms"], "u": "https://www.mgen.fr/actus-conseils/votre-mutuelle/nouvelle-mesure-de-securite-pour-votre-espace-personnel/"}, "x": {"u": "https://www.mgen.fr/cguespacepersonnel/", "f": "easy", "t": "Utilisez le lien de suspension de votre espace personnel. Vos démarches se feront ensuite par courrier."}},
+  {"n": "MGEN", "d": ["mgen.fr"], "p": "https://www.mgen.fr/login-adherent/", "t": {"m": ["email", "sms"], "u": "https://www.mgen.fr/actus-conseils/votre-mutuelle/nouvelle-mesure-de-securite-pour-votre-espace-personnel/"}, "x": {"u": "https://www.mgen.fr/cguespacepersonnel/", "f": "easy", "t": "Utilisez le lien de suspension de votre espace personnel. Vos démarches se feront ensuite par courrier."}},
   {"n": "Aésio Mutuelle", "d": ["aesio.fr"], "a": ["Aésio"]},
   {"n": "Intériale", "d": ["interiale.fr"]},
   {"n": "Mutuelle des motards", "d": ["mutuelledesmotards.fr"], "a": ["Assurance Mutuelle des Motards"]},
@@ -153,7 +153,7 @@
   {"n": "Boulanger", "d": ["boulanger.com"], "p": "https://www.boulanger.com/evenement/faq?question=souhaite-rectifier-modifier-donnees-personnelles"},
   {"n": "Auchan", "d": ["auchan.fr"], "p": "https://www.auchan.fr/faq/section/mon-compte-client/mon-compte-auchan-fr?parentNodeId=adf9b2fc-cd05-49df-9833-70766279aea3"},
   {"n": "Carrefour", "d": ["carrefour.fr"], "p": "https://www.carrefour.fr/mon-compte/identifiants"},
-  {"n": "Decathlon", "d": ["decathlon.fr"], "p": "https://contact.decathlon.com/faq/decathlonfr/template.do?id=3090&name=Comment+modifier+les+informations+de+votre+compte+DECATHLON+%3F"},
+  {"n": "Decathlon", "d": ["decathlon.fr"], "p": "https://account.decathlon.com/"},
   {"n": "La Redoute", "d": ["laredoute.fr"], "p": "https://aide.laredoute.fr/contents/modifier-mon-mot-de-passe"},
   {"n": "IKEA", "d": ["ikea.com"], "p": "https://www.ikea.com/fr/fr/customer-service/knowledge/articles/11b1e8c6-94d3-40ff-93f6-941eg447e2cg.html"},
   {"n": "Cultura", "d": ["cultura.com"], "p": "https://www.cultura.com/aide/cultura-questions-reponses/mon-compte-cultura.html"},

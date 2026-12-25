@@ -2,12 +2,15 @@ package links
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -33,10 +36,23 @@ type Checker struct {
 
 var errPrivate = errors.New("adresse du réseau local refusée")
 
+// Chiffrements qu'un navigateur accepte encore, mais que Go n'utilise plus de
+// lui-même. Sans eux, la page d'un site ancien semblerait ne pas fonctionner.
+// Aucune donnée n'est envoyée : on demande seulement si la page existe.
+var oldCiphers = []uint16{
+	tls.TLS_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+	tls.TLS_RSA_WITH_AES_128_CBC_SHA, tls.TLS_RSA_WITH_AES_256_CBC_SHA,
+}
+
 // NewChecker prépare un vérificateur. allowLocal n'est vrai que dans les tests.
 func NewChecker(agent string, allowLocal bool) *Checker {
 	proxied := http.DefaultTransport.(*http.Transport).Clone()
 	proxied.ResponseHeaderTimeout = 8 * time.Second
+	ciphers := slices.Clone(oldCiphers)
+	for _, suite := range tls.CipherSuites() {
+		ciphers = append(ciphers, suite.ID)
+	}
+	proxied.TLSClientConfig = &tls.Config{CipherSuites: ciphers}
 	direct := proxied.Clone()
 	direct.Proxy = nil
 	dialer := &net.Dialer{Timeout: 6 * time.Second}
@@ -145,7 +161,11 @@ func (c *Checker) get(ctx context.Context, link string) (int, error) {
 	req.Header.Set("User-Agent", c.agent)
 	req.Header.Set("Accept", "text/html,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "fr,en;q=0.7")
-	res, err := c.client.Do(req)
+	// Certains sites redirigent sans fin un visiteur qui refuse leur cookie : il est
+	// accepté, puis oublié aussitôt la page lue.
+	client := *c.client
+	client.Jar, _ = cookiejar.New(nil)
+	res, err := client.Do(req)
 	if err != nil {
 		return 0, err
 	}
