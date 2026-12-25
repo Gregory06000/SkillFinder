@@ -79,8 +79,9 @@ const password = (s) => action('password', s, 'Choisissez un mot de passe long, 
 
 function twofa(s) {
   const { methods, listed } = s.links.twofa;
-  return action('twofa', s, listed
-    ? `Disponible : ${methods.join(', ')}.`
+  if (listed) return action('twofa', s, `Disponible : ${methods.join(', ')}.`);
+  return action('twofa', s, target(s.links, 'twofa')?.direct
+    ? 'Un code demandé en plus du mot de passe bloque un pirate qui connaît ce dernier.'
     : 'Les bases publiques n’en recensent pas pour ce service. Il en propose peut-être une malgré tout : regardez dans les paramètres de votre compte.');
 }
 

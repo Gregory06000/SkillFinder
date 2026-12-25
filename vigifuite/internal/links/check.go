@@ -18,7 +18,7 @@ import (
 const (
 	StatusOK     = "ok"
 	StatusDead   = "dead"   // page supprimée ou site disparu
-	StatusUnsure = "unsure" // le site ne répond pas aux robots : à ouvrir soi-même
+	StatusUnsure = "unsure" // site injoignable ou fermé aux robots : à ouvrir soi-même
 )
 
 // Checker vérifie des liens à la demande de l'utilisateur. Il ne contacte que
@@ -27,6 +27,7 @@ type Checker struct {
 	client *http.Client
 	agent  string
 	now    func() time.Time
+	online func(context.Context) bool
 }
 
 var errPrivate = errors.New("adresse du réseau local refusée")
@@ -50,7 +51,7 @@ func NewChecker(agent string, allowLocal bool) *Checker {
 	}
 	direct.DialContext = dialer.DialContext
 	return &Checker{
-		agent: agent, now: time.Now,
+		agent: agent, now: time.Now, online: online,
 		client: &http.Client{
 			Timeout:   12 * time.Second,
 			Transport: guard{direct: direct, proxied: proxied},
@@ -85,12 +86,20 @@ func (c *Checker) Check(ctx context.Context, link string) model.LinkCheck {
 	code, err := c.get(ctx, link)
 	var dns *net.DNSError
 	switch {
-	case errors.As(err, &dns) && dns.IsNotFound, code == http.StatusNotFound, code == http.StatusGone:
+	case code == http.StatusNotFound, code == http.StatusGone,
+		errors.As(err, &dns) && dns.IsNotFound && c.online(ctx):
 		out.Status = StatusDead
 	case err == nil && code/100 == 2:
 		out.Status = StatusOK
 	}
 	return out
+}
+
+// online indique si la connexion Internet fonctionne. Sans elle, certains systèmes
+// répondent qu'aucun site n'existe : tous les liens sembleraient avoir disparu.
+func online(ctx context.Context) bool {
+	_, err := net.DefaultResolver.LookupHost(ctx, "haveibeenpwned.com")
+	return err == nil
 }
 
 // Discover cherche la page de changement de mot de passe d'un site grâce à

@@ -84,7 +84,7 @@ function step(a, s) {
       h('label', { for: id }, s.title, s.optional && h('span', { class: 'help' }, ' (facultatif)')),
       h('p', null, s.detail),
       s.action === 'twofa' && a.links.twofa.listed && h('p', { class: 'small' }, `Disponible : ${a.links.twofa.methods.join(', ')}.`),
-      s.action === 'twofa' && !a.links.twofa.listed && h('p', { class: 'small' }, 'Non recensée pour ce service : vérifiez dans les paramètres de votre compte.'),
+      s.action === 'twofa' && !a.links.twofa.listed && !link?.direct && h('p', { class: 'small' }, 'Non recensée pour ce service : vérifiez dans les paramètres de votre compte.'),
       s.action === 'deletion' && a.links.deletion.difficulty && h('p', { class: 'small' }, `Suppression ${a.links.deletion.difficulty}.`),
       s.doneAt && h('p', { class: 'small' }, `Fait ${ago(s.doneAt)}.`),
       (link || more) && h('div', { class: 'row' },

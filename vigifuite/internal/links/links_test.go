@@ -3,6 +3,7 @@ package links
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -86,6 +87,21 @@ func TestVerification(t *testing.T) {
 	}
 	if got := c.Check(context.Background(), "file:///etc/passwd"); got.Status != StatusUnsure {
 		t.Errorf("seul le web est vérifié : %+v", got)
+	}
+}
+
+type failing struct{ err error }
+
+func (f failing) RoundTrip(*http.Request) (*http.Response, error) { return nil, f.err }
+
+func TestSiteDisparuOuPanneInternet(t *testing.T) {
+	c := NewChecker("Test/1", true)
+	c.client.Transport = failing{&net.DNSError{Err: "no such host", Name: "exemple.fr", IsNotFound: true}}
+	for connected, want := range map[bool]string{true: StatusDead, false: StatusUnsure} {
+		c.online = func(context.Context) bool { return connected }
+		if got := c.Check(context.Background(), "https://exemple.fr/"); got.Status != want {
+			t.Errorf("connexion %v : %s, attendu %s", connected, got.Status, want)
+		}
 	}
 }
 

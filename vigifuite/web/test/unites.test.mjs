@@ -1,4 +1,4 @@
-// Tests des modules sans affichage : node --test web/test
+// Tests des modules sans affichage : node --test web/test/*.test.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';

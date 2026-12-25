@@ -148,7 +148,7 @@ export function origin(link) {
   else if (link.source) parts.push(`Lien fourni par ${app.state.about.origins.find((o) => o.id === link.source)?.name ?? link.source}`);
   const { status, at } = link.check ?? {};
   if (status === 'ok') parts.push(`vérifié ${ago(at)}`);
-  if (status === 'unsure') parts.push('non vérifiable automatiquement : le site refuse les robots');
+  if (status === 'unsure') parts.push('vérification impossible : le site n’a pas répondu ou refuse les robots');
   if (status === 'dead') parts.push('page introuvable lors de la dernière vérification');
   return parts.length ? `${parts.join(', ')}.` : '';
 }

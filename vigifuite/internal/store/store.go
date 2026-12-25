@@ -15,6 +15,7 @@ import (
 type Vault interface {
 	Content() []byte
 	Write([]byte) error
+	Overwrite([]byte) error
 }
 
 // Store donne accès à l'état de façon sûre entre plusieurs tâches.
@@ -80,8 +81,7 @@ func (s *Store) Update(fn func(*model.State) error) error {
 	return nil
 }
 
-// Reset efface toutes les données. Le coffre garde la version précédente comme
-// copie de secours : une seconde écriture efface aussi celle-ci.
+// Reset efface toutes les données, copies de secours comprises.
 func (s *Store) Reset() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -90,12 +90,10 @@ func (s *Store) Reset() error {
 	if err != nil {
 		return err
 	}
-	for range 2 {
-		if err := s.vault.Write(raw); err != nil {
-			return fmt.Errorf("enregistrement impossible : %w", err)
-		}
-		s.state, s.saved = blank, raw
+	if err := s.vault.Overwrite(raw); err != nil {
+		return fmt.Errorf("enregistrement impossible : %w", err)
 	}
+	s.state, s.saved = blank, raw
 	s.revision++
 	return nil
 }

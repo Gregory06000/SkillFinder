@@ -26,6 +26,7 @@ func (m *memoryVault) Write(b []byte) error {
 	m.content, m.writes = b, m.writes+1
 	return nil
 }
+func (m *memoryVault) Overwrite(b []byte) error { return m.Write(b) }
 
 func add(name string) func(*model.State) error {
 	return func(st *model.State) error {
@@ -108,8 +109,15 @@ func TestEffacementComplet(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	damaged := filepath.Join(dir, "coffre.json.endommage")
+	if err := os.WriteFile(damaged, []byte("ancien coffre"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Reset(); err != nil || count(s) != 0 {
 		t.Fatalf("%v, %d service(s)", err, count(s))
+	}
+	if _, err := os.Stat(damaged); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("le coffre endommagé mis de côté doit aussi disparaître : %v", err)
 	}
 	// Sans le coffre principal, c'est la copie de secours qui est relue.
 	if err := os.Remove(filepath.Join(dir, "coffre.json")); err != nil {

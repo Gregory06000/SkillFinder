@@ -167,7 +167,24 @@ func (v *Vault) Write(plain []byte) error {
 	return nil
 }
 
+// Overwrite enregistre un nouveau contenu sans garder trace des précédents. Chaque
+// écriture laisse l'ancienne version en secours : la seconde efface celle-ci.
+func (v *Vault) Overwrite(plain []byte) error {
+	for range 2 {
+		if err := v.Write(plain); err != nil {
+			return err
+		}
+	}
+	if err := os.Remove(v.damagedPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("effacement de l'ancien coffre endommagé : %w", err)
+	}
+	return nil
+}
+
 func (v *Vault) backupPath() string { return v.path + ".bak" }
+
+// damagedPath est l'endroit où un coffre illisible est mis de côté.
+func (v *Vault) damagedPath() string { return v.path + ".endommage" }
 
 // load déchiffre le coffre, ou sa copie de secours si le fichier principal
 // manque ou est endommagé.
@@ -183,7 +200,7 @@ func (v *Vault) load(passphrase string) (*envelope, cipher.AEAD, []byte, error) 
 	if berr == nil {
 		slog.Warn("coffre principal illisible, reprise de la copie de secours", "cause", err)
 		if !errors.Is(err, fs.ErrNotExist) {
-			_ = os.Rename(v.path, v.path+".endommage")
+			_ = os.Rename(v.path, v.damagedPath())
 		}
 		return benv, baead, bplain, nil
 	}

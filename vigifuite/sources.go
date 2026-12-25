@@ -20,7 +20,12 @@ import (
 // continue, un site qui a changé de format.
 func checkSources(ctx context.Context, conf config.Config, out io.Writer) error {
 	slog.SetDefault(slog.New(slog.DiscardHandler)) // les erreurs figurent dans le compte rendu
+	// Dossier à part : l'essai ne touche pas au cache de l'application.
 	dir, err := os.MkdirTemp("", "vigifuite-sources")
+	if err != nil {
+		// L'image Docker n'a pas de dossier temporaire, seulement celui des données.
+		dir, err = os.MkdirTemp(conf.Dir, "essai-")
+	}
 	if err != nil {
 		return err
 	}
