@@ -43,7 +43,7 @@ Les tests n'utilisent pas Internet. Deux commandes, elles, interrogent les vrais
 
 ```sh
 go run . sources              # chaque source répond-elle dans le format attendu ?
-go run ./tools/checklinks     # les liens français existent-ils toujours ?
+go run ./tools/checklinks     # les sites et les liens français existent-ils toujours ?
 ```
 
 Sur GitHub, les tests s'exécutent sous Windows, macOS et Linux à chaque modification. Les deux dernières commandes sont lancées chaque lundi. GitHub suspend cette tâche après 60 jours sans activité dans le dépôt : il propose alors de la réactiver.
@@ -83,9 +83,11 @@ Cette même commande met à jour les autres liens. Lancez-la avant chaque versio
 
 ## Ajouter une source de fuites
 
-Une source doit être **légale, publique et fiable**. Elle doit publier une liste complète : n'ajoutez jamais une source qu'il faudrait interroger service par service, car elle apprendrait ce que l'utilisateur surveille. Lisez ses conditions d'utilisation, et citez-la.
+Une source doit être **légale, publique et fiable**. Elle doit publier une liste complète : n'ajoutez jamais une source qu'il faudrait interroger service par service, car elle apprendrait ce que l'utilisateur surveille.
 
-1. Pour un flux RSS ou Atom, ajoutez une entrée à la liste de `internal/sources/sources.go`, avec `load: loadFeed`.
+**Lisez d'abord ses conditions d'utilisation.** Un flux RSS public n'est pas toujours libre : certains sites interdisent d'en tirer des alertes automatiques. Sans autorisation claire, écrivez à l'auteur. Notez ensuite ce que la source permet dans [le tableau des sources](docs/ARCHITECTURE.md#les-sources-et-leurs-conditions).
+
+1. Pour un flux RSS ou Atom, ajoutez une entrée à la liste de `internal/sources/sources.go`, avec `load: loadFeed`. Si le site donne accès à ses pages précédentes (`?paged=2`, comme WordPress), indiquez dans `Pages` combien en relire après une absence.
 2. Pour une API, inspirez-vous de `internal/sources/xon.go`.
 3. Ajoutez un exemple de réponse aux tests, dans `internal/sources/sources_test.go`.
 4. Vérifiez le résultat avec `go run . sources`.

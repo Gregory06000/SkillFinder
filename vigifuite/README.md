@@ -25,7 +25,7 @@ Gratuit, sans compte à créer, sans clé à acheter. Logiciel libre sous licenc
 
 ## Ce que fait VigiFuite
 
-- **Il surveille en continu.** Il consulte sept sources publiques, toutes les heures pour la plupart : [Have I Been Pwned](https://haveibeenpwned.com), [XposedOrNot](https://xposedornot.com), [Bonjour la fuite](https://bonjourlafuite.eu.org), [Fuites Infos](https://fuitesinfos.fr), [ZATAZ](https://www.zataz.com), [BleepingComputer](https://www.bleepingcomputer.com) et [DataBreaches.net](https://databreaches.net).
+- **Il surveille en continu.** Il consulte six sources publiques, toutes les heures pour la plupart : [Have I Been Pwned](https://haveibeenpwned.com), [XposedOrNot](https://xposedornot.com), [Bonjour la fuite](https://bonjourlafuite.eu.org), [ZATAZ](https://www.zataz.com), [BleepingComputer](https://www.bleepingcomputer.com) et [DataBreaches.net](https://databreaches.net).
 - **Il vous prévient une seule fois par fuite**, par une notification de l'ordinateur, Discord, Slack, Telegram ou e-mail. Vous voyez la date, les données touchées, la gravité et la fiabilité de l'information.
 - **Il vous dit quoi faire**, avec une liste d'étapes à cocher adaptée aux données volées : changer le mot de passe, activer la double authentification, faire opposition sur une carte…
 - **Il ouvre la bonne page.** Pour près de 4 000 services, il connaît au moins un lien direct : changer le mot de passe, activer la double authentification ou supprimer le compte. À défaut, il ouvre l'accueil du site.
@@ -42,7 +42,11 @@ La gravité suit les couleurs de la vigilance météo :
 | 🟠 Orange | Élevée | IBAN, santé, vie privée, ou fuite ancienne de mots de passe |
 | 🔴 Rouge | Critique | Mots de passe, carte bancaire ou papiers d'identité, dans une fuite récente |
 
-**Ce qu'il ne peut pas faire.** VigiFuite ne connaît que les fuites rendues publiques, parfois des mois après l'attaque. « Rien à signaler » signifie « aucune fuite connue », pas « aucun risque ».
+**Ce qu'il ne peut pas faire.**
+
+- VigiFuite ne connaît que les fuites rendues publiques, parfois des mois après l'attaque. « Rien à signaler » signifie « aucune fuite connue », pas « aucun risque ».
+- Au premier lancement, il connaît les grandes fuites mondiales depuis 2007, mais seulement les plus récentes des fuites françaises. Il retient ensuite toutes celles qu'il voit passer.
+- Il ne surveille pas quand l'appareil est éteint. Au-delà de deux jours, des fuites françaises peuvent lui échapper : il vous le signale au retour. Un [appareil toujours allumé](#serveur-domestique-ou-nas) évite ce problème.
 
 ## Installer
 
@@ -207,7 +211,7 @@ VigiFuite télécharge la liste complète des fuites et la compare à la vôtre 
 
 | Quand | Vers qui | Ce qui est envoyé |
 | --- | --- | --- |
-| Surveillance | Les sept sources | Une demande de liste complète, la même pour tout le monde |
+| Surveillance | Les six sources | Une demande de liste complète, la même pour tout le monde |
 | Notification, si vous activez un canal | Discord, Slack, Telegram ou votre serveur e-mail | Le nom du service touché, sauf avec les messages discrets |
 | Test d'un mot de passe | Pwned Passwords | Les 5 premiers caractères de son empreinte, sur 40 |
 | Recherche d'une adresse e-mail, avec votre clé | Have I Been Pwned | Le début de son empreinte, ou l'adresse complète si vous l'autorisez |
@@ -305,6 +309,13 @@ Pour un diagnostic complet, lancez `vigifuite sources` dans un terminal, ou `doc
 </details>
 
 <details>
+<summary><strong>« VigiFuite n'a pas pu suivre… »</strong></summary>
+
+Certaines sources ne publient que leurs dernières fuites. Après une longue absence, celles du milieu ont pu disparaître avant d'être lues. Ouvrez le lien proposé pour parcourir la liste vous-même. Pour l'éviter, lancez VigiFuite au démarrage de l'ordinateur, ou installez-le sur un [appareil toujours allumé](#serveur-domestique-ou-nas).
+
+</details>
+
+<details>
 <summary><strong>« Accès refusé : ce nom d'hôte n'est pas autorisé »</strong></summary>
 
 Vous ouvrez VigiFuite depuis un autre appareil. Suivez la partie [Serveur domestique ou NAS](#serveur-domestique-ou-nas) et vérifiez que `VIGIFUITE_ALLOWED_HOSTS` contient exactement le nom tapé dans le navigateur.
@@ -338,7 +349,7 @@ Le journal de VigiFuite se télécharge dans **Réglages**, partie **Application
 
 - **À un proche** : envoyez-lui le lien vers cette page. Sous Windows, le programme tient dans un seul fichier de moins de 10 Mo, qui fonctionne aussi depuis une clé USB.
 - **Avec votre liste** : joignez [un export](#importer-sauvegarder-ou-partager-votre-liste) sans adresses e-mail.
-- **Votre propre version** : copiez ce projet (« fork »), modifiez-le et publiez-le. La licence MIT le permet, même pour un usage commercial, à condition de conserver son texte. Le guide [Contribuer](CONTRIBUTING.md) explique comment lancer le projet, ajouter une source et publier une version.
+- **Votre propre version** : copiez ce projet (« fork »), modifiez-le et publiez-le. La licence MIT le permet, même pour un usage commercial, à condition de conserver son texte. Certaines sources réservent toutefois leurs articles à un usage personnel : vérifiez [leurs conditions](docs/ARCHITECTURE.md#les-sources-et-leurs-conditions). Le guide [Contribuer](CONTRIBUTING.md) explique comment lancer le projet, ajouter une source et publier une version.
 
 ## Remerciements et licences
 

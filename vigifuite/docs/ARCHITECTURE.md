@@ -37,8 +37,8 @@ flowchart LR
 | `vault`, `store` | Coffre chiffré ; état en mémoire, enregistré à chaque modification |
 | `fetch` | Toutes les requêtes vers les sources et les messageries : délais, limites, taille maximale |
 | `sources` | Lecture des sources, cache, attente après un échec |
-| `match` | Rapprochement entre une fuite et un service |
-| `risk` | Types de données, gravité, étapes à suivre |
+| `match` | Rapprochement entre une fuite et un service. Les listes de mots sont dans `words.go` |
+| `risk` | Types de données, y compris dans un texte (`detect.go`), gravité, étapes à suivre |
 | `alerts` | Création, regroupement et suivi des alertes |
 | `monitor` | Planification des vérifications et envoi des notifications |
 | `hibp` | Recherche d'adresses e-mail et test d'un mot de passe |
@@ -57,6 +57,23 @@ L'interface, dans `web/`, est écrite en modules JavaScript sans étape de const
 3. `match` cherche les fuites qui touchent les services de l'utilisateur.
 4. `alerts` crée les alertes, ou complète celles qui existent. Cette étape peut être relancée à volonté : sans information nouvelle, elle ne change rien.
 5. `monitor` met en file un message par canal pour l'ensemble des nouveautés, puis l'envoie.
+
+### Les sources et leurs conditions
+
+Relevé de décembre 2026. Relisez ces conditions avant d'ajouter une source, ou pour un usage commercial.
+
+| Source | Ce qu'elle publie | Ce qu'elle permet |
+| --- | --- | --- |
+| [Have I Been Pwned](https://haveibeenpwned.com/API/v3) | Toutes les fuites de sa base, depuis 2007 | Réutilisation libre (CC BY 4.0), avec un lien visible |
+| [XposedOrNot](https://xposedornot.com) | Toutes les fuites de sa base | API publique et documentée. Pas de licence publiée |
+| [Bonjour la fuite](https://bonjourlafuite.eu.org) | Les 10 dernières fuites françaises, soit environ deux jours | Flux RSS public. Pas de conditions publiées : VigiFuite se limite à ce flux, sans lire le reste du site |
+| [ZATAZ](https://www.zataz.com/mentions-legales/) | Ses articles, par pages de 10 | Flux RSS public. Reproduire un article est interdit : VigiFuite n'en montre que le titre et un court extrait, avec le lien |
+| [BleepingComputer](https://www.bleepingcomputer.com/terms-of-use/) | Les 15 derniers articles, soit environ deux jours | Flux RSS public, pour un usage personnel et non commercial |
+| [DataBreaches.net](https://databreaches.net) | Ses articles, par pages de 10 | Flux RSS public. Pas de conditions trouvées |
+
+**Fuites Infos** n'est pas utilisé : [ses conditions](https://fuitesinfos.fr/conditions-utilisation/) interdisent d'en tirer une veille automatique, même par son flux RSS, sans accord écrit.
+
+Un flux ne contient que les dernières entrées. VigiFuite garde donc pendant 400 jours celles qu'il a lues. Quand il ne retrouve dans un flux aucune entrée connue, par exemple après une longue absence, il relit les pages précédentes si le site en propose (`Pages` dans `sources.go`). S'il n'arrive toujours pas à faire le raccord, l'interface indique la période manquée, au lieu d'écrire « Rien à signaler » sans réserve.
 
 ### Respect des sites interrogés
 
@@ -78,7 +95,14 @@ Le domaine est l'indice le plus sûr : `compte.exemple.fr` et `exemple.fr` dés
 - **dans un observatoire**, chaque titre annonce une fuite : le nom doit y figurer ;
 - **dans la presse**, le titre doit aussi parler d'une fuite, et non de ses suites judiciaires.
 
-Les noms qui sont aussi des mots courants, comme « Orange » ou « Free », ne comptent que si la phrase les désigne comme victimes (`internal/match/names.go`).
+Quelques garde-fous évitent les confusions :
+
+- les noms qui sont aussi des mots courants, comme « Orange » ou « Free », ne comptent que si la phrase les désigne comme victimes ;
+- un homonyme est écarté quand son site le montre : `sephora.com.au` ne concerne pas `sephora.fr`, ni `lapostemobile.fr` le service `laposte.fr` ;
+- une filiale étrangère aussi : « KFC Japan » ne concerne pas les clients français de KFC ;
+- un nom trop général, comme « Banque », n'est jamais cherché. L'interface demande alors de préciser le site, plutôt que de laisser croire que le service est surveillé.
+
+En cas de doute, la fuite est gardée : mieux vaut une alerte à écarter qu'une fuite ignorée.
 
 ### Éviter les doublons et les alertes inutiles
 
@@ -88,6 +112,8 @@ Les noms qui sont aussi des mots courants, comme « Orange » ou « Free »,
 - Avec une clé Have I Been Pwned, une fuite passée où l'adresse ne figure pas est écartée automatiquement.
 
 ### Gravité
+
+Les bases donnent la liste des données touchées. Pour un article ou un observatoire, `internal/risk/detect.go` la retrouve dans le texte, en français et en anglais. Il écarte les conseils (« changez votre mot de passe »), les négations (« aucun mot de passe n'est concerné ») et les faux amis : une carte de fidélité n'est pas une carte bancaire.
 
 La gravité d'une fuite est celle de sa donnée la plus sensible (`internal/risk/classes.go`). Nom, date de naissance et adresse réunis comptent comme une gravité élevée, car ils suffisent à usurper une identité. Des données inconnues comptent comme une gravité modérée : il faut vérifier, sans s'alarmer.
 
