@@ -229,6 +229,16 @@ type State struct {
 	Account  Account               `json:"account,omitzero"`
 	Outbox   []Delivery            `json:"outbox,omitempty"`
 	Channels map[string]Channel    `json:"channels,omitempty"`
+	Phone    Phone                 `json:"phone,omitzero"`
+	Sessions map[string]time.Time  `json:"sessions,omitempty"` // appareils connectés : empreinte du jeton → expiration
+}
+
+// Phone décrit l'accès depuis un téléphone du réseau local. Il est ouvert quand un
+// mot de passe est défini ; seule son empreinte est enregistrée.
+type Phone struct {
+	Port int    `json:"port,omitempty"` // toujours le même, pour que le téléphone retrouve l'adresse
+	Salt []byte `json:"salt,omitempty"`
+	Hash []byte `json:"hash,omitempty"`
 }
 
 // Account décrit l'abonnement Have I Been Pwned de l'utilisateur.

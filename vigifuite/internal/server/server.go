@@ -2,6 +2,7 @@
 package server
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
@@ -37,12 +38,15 @@ type Server struct {
 	Locked     []string // réglages imposés par l'environnement
 	Hosts      []string // noms acceptés en plus de la machine locale
 	Password   string   // mot de passe d'accès, facultatif
-	Log        func() ([]byte, error)
+	// PhoneAccess permet d'ouvrir l'accès depuis un téléphone dans les réglages. Sinon,
+	// il dépend de la configuration : conteneur, ou mot de passe d'accès déjà défini.
+	PhoneAccess bool
+	Log         func() ([]byte, error)
 
 	Quit      func() // arrête l'application ; nil si ce n'est pas possible d'ici
 	Autostart Autostart
 
-	sessions sessions
+	phone phone
 }
 
 // Autostart lance l'application à l'ouverture de la session.
@@ -56,14 +60,38 @@ type Autostart interface {
 // système, et certains logiciels modifient ces associations sous Windows.
 var contentTypes = map[string]string{
 	".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".txt": "text/plain; charset=utf-8",
-	".svg": "image/svg+xml", ".woff2": "font/woff2",
+	".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2",
 }
 
-// Handler assemble l'interface, l'API et leurs protections.
+// Handler sert l'interface habituelle.
 func (s *Server) Handler() http.Handler {
-	s.sessions.password = s.Password
+	d := &door{
+		host:    s.allowedHost,
+		refusal: "ce nom d'hôte n'est pas autorisé. Pour ouvrir VigiFuite depuis un autre appareil, définissez VIGIFUITE_ALLOWED_HOSTS et VIGIFUITE_PASSWORD.",
+		help:    "saisissez le mot de passe choisi à l'installation",
+	}
+	if s.Password != "" {
+		d.sessions = &sessions{
+			store: s.Store, key: func() []byte { return []byte(s.Password) },
+			check: func(p string) bool { return subtle.ConstantTimeCompare([]byte(p), []byte(s.Password)) == 1 },
+		}
+	}
+	return s.handler(d)
+}
+
+// handler assemble l'interface, l'API et leurs protections, pour une entrée.
+func (s *Server) handler(d *door) http.Handler {
+	// Ce qui touche à l'ordinateur lui-même ne se commande pas depuis le téléphone.
+	here := func(h http.HandlerFunc) http.HandlerFunc {
+		if !d.phone {
+			return h
+		}
+		return func(w http.ResponseWriter, _ *http.Request) {
+			fail(w, http.StatusForbidden, "cette action se fait sur l'ordinateur où VigiFuite est installé")
+		}
+	}
 	api := http.NewServeMux()
-	api.HandleFunc("GET /api/state", s.getState)
+	api.HandleFunc("GET /api/state", s.getState(d))
 	api.HandleFunc("GET /api/news", s.getNews)
 	api.HandleFunc("GET /api/catalog", s.searchCatalog)
 	api.HandleFunc("POST /api/services", s.addService)
@@ -79,17 +107,20 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("POST /api/channels/{channel}/test", s.testChannel)
 	api.HandleFunc("GET /api/telegram/chats", s.telegramChats)
 	api.HandleFunc("GET /api/passwords/{prefix}", s.passwordRange)
-	api.HandleFunc("PUT /api/autostart", s.setAutostart)
 	api.HandleFunc("GET /api/log", s.getLog)
-	api.HandleFunc("POST /api/reset", s.reset)
-	api.HandleFunc("POST /api/quit", s.quit)
+	api.HandleFunc("PUT /api/phone", here(s.openPhone))
+	api.HandleFunc("DELETE /api/phone", here(s.closePhone))
+	api.HandleFunc("GET /api/phone/code.svg", here(s.phoneCode))
+	api.HandleFunc("PUT /api/autostart", here(s.setAutostart))
+	api.HandleFunc("POST /api/reset", here(s.reset))
+	api.HandleFunc("POST /api/quit", here(s.quit))
 	api.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusNotFound, "adresse inconnue") })
 
 	root := http.NewServeMux()
 	root.HandleFunc("GET /api/health", s.health)
-	root.HandleFunc("POST /api/login", s.login)
-	root.HandleFunc("POST /api/logout", s.logout)
-	root.Handle("/api/", s.authenticated(api))
+	root.HandleFunc("POST /api/login", s.login(d))
+	root.HandleFunc("POST /api/logout", s.logout(d))
+	root.Handle("/api/", s.authenticated(d, api))
 	files := http.FileServerFS(s.Web)
 	root.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -102,15 +133,15 @@ func (s *Server) Handler() http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	return s.protect(root)
+	return s.protect(d, root)
 }
 
-// authenticated réserve l'API aux sessions ouvertes, si un mot de passe est défini.
-func (s *Server) authenticated(next http.Handler) http.Handler {
+// authenticated réserve l'API aux appareils connectés, si un mot de passe est défini.
+func (s *Server) authenticated(d *door, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		if !s.sessions.valid(r) {
-			fail(w, http.StatusUnauthorized, "mot de passe requis")
+		if d.sessions != nil && !d.sessions.valid(r) {
+			fail(w, http.StatusUnauthorized, d.help)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -124,35 +155,46 @@ func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
 	reply(w, map[string]string{"app": App, "version": s.Version})
 }
 
-func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	var in struct{ Password string }
-	if !read(w, r, &in) {
-		return
+func (s *Server) login(d *door) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		var in struct{ Password string }
+		if !read(w, r, &in) {
+			return
+		}
+		if d.sessions == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		token, wait, err := d.sessions.login(in.Password)
+		switch {
+		case err != nil:
+			unsaved(w, err)
+		case wait > 0:
+			slog.Warn("accès bloqué après trop de mots de passe erronés", "attente", wait.Round(time.Second))
+			fail(w, http.StatusTooManyRequests, "trop d'essais : patientez un peu avant de recommencer")
+		case token == "":
+			slog.Warn("mot de passe d'accès refusé")
+			fail(w, http.StatusUnauthorized, "ce mot de passe n'est pas le bon")
+		default:
+			slog.Info("appareil connecté avec le mot de passe d'accès")
+			http.SetCookie(w, sessionCookie(r, token))
+			w.WriteHeader(http.StatusNoContent)
+		}
 	}
-	if !s.sessions.required() {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-	token, wait := s.sessions.login(in.Password)
-	if wait > 0 {
-		slog.Warn("accès bloqué après trop de mots de passe erronés", "attente", wait.Round(time.Second))
-		fail(w, http.StatusTooManyRequests, "trop d'essais : patientez un peu avant de recommencer")
-		return
-	}
-	if token == "" {
-		slog.Warn("mot de passe d'accès refusé")
-		fail(w, http.StatusUnauthorized, "ce mot de passe n'est pas le bon")
-		return
-	}
-	http.SetCookie(w, sessionCookie(r, token))
-	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	s.sessions.logout(r)
-	http.SetCookie(w, sessionCookie(r, ""))
-	w.WriteHeader(http.StatusNoContent)
+func (s *Server) logout(d *door) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if d.sessions != nil {
+			if err := d.sessions.logout(r); err != nil {
+				unsaved(w, err)
+				return
+			}
+		}
+		http.SetCookie(w, sessionCookie(r, ""))
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // maxBody suffit pour importer mille services.

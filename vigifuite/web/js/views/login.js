@@ -1,12 +1,12 @@
 // Mot de passe d'accès, demandé quand VigiFuite est ouvert à d'autres appareils.
 
-import { call } from '../api.js';
+import { app, call } from '../api.js';
 import { h } from '../dom.js';
 import { busy, button, run, title } from '../ui.js';
 
 export function login() {
   return h('div', { class: 'wrap page reading' }, title('VigiFuite est protégé'),
-    h('p', null, 'Saisissez le mot de passe choisi à l’installation.'),
+    h('p', null, app.hint),
     h('form', { class: 'add', onsubmit: (e) => {
       e.preventDefault();
       const form = e.target;

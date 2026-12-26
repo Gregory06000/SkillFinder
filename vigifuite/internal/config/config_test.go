@@ -68,6 +68,23 @@ func TestAccesDepuisLeReseau(t *testing.T) {
 	}
 }
 
+func TestAccesTelephoneDansLesReglages(t *testing.T) {
+	for name, k := range map[string]struct {
+		env  []string
+		want bool
+	}{
+		"programme installé":          {nil, true},
+		"conteneur":                   {[]string{"HOST", "0.0.0.0", "MANAGED", "1"}, false},
+		"serveur ouvert au réseau":    {[]string{"HOST", "0.0.0.0", "PASSWORD", "une phrase assez longue"}, false},
+		"mot de passe déjà configuré": {[]string{"PASSWORD", "une phrase assez longue"}, false},
+		"écoute locale sous un nom":   {[]string{"HOST", "localhost"}, true},
+	} {
+		if got := load(t, k.env...).PhoneAccess(); got != k.want {
+			t.Errorf("%s : %v, attendu %v", name, got, k.want)
+		}
+	}
+}
+
 func TestReglagesImposes(t *testing.T) {
 	c := load(t, "HIBP_KEY", "0123456789abcdef0123456789abcdef", "SMTP_HOST", "smtp.exemple.fr", "SMTP_TO", "alice@exemple.fr", "SOURCE_HIBP", "http://miroir")
 	s := c.Overrides.Apply(model.DefaultSettings())

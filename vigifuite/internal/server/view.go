@@ -29,6 +29,7 @@ type stateView struct {
 	Alerts   []alertView      `json:"alerts"`
 	Sources  []sources.Status `json:"sources"`
 	Settings settingsView     `json:"settings"`
+	Phone    phoneView        `json:"phone"`
 	About    aboutView        `json:"about"`
 }
 
@@ -148,28 +149,30 @@ type aboutView struct {
 
 // getState renvoie tout ce qu'affiche l'interface. Une empreinte évite de
 // renvoyer un contenu que le navigateur possède déjà.
-func (s *Server) getState(w http.ResponseWriter, r *http.Request) {
-	raw, err := json.Marshal(s.view())
-	if err != nil {
-		fail(w, http.StatusInternalServerError, "erreur interne")
-		return
+func (s *Server) getState(d *door) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		raw, err := json.Marshal(s.view(d, r))
+		if err != nil {
+			fail(w, http.StatusInternalServerError, "erreur interne")
+			return
+		}
+		sum := sha256.Sum256(raw)
+		tag := `"` + hex.EncodeToString(sum[:12]) + `"`
+		w.Header().Set("ETag", tag)
+		if r.Header.Get("If-None-Match") == tag {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write(raw)
 	}
-	sum := sha256.Sum256(raw)
-	tag := `"` + hex.EncodeToString(sum[:12]) + `"`
-	w.Header().Set("ETag", tag)
-	if r.Header.Get("If-None-Match") == tag {
-		w.WriteHeader(http.StatusNotModified)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	_, _ = w.Write(raw)
 }
 
-func (s *Server) view() stateView {
+func (s *Server) view(d *door, r *http.Request) stateView {
 	set := s.Engine.Settings()
 	v := stateView{
 		Monitor: s.Engine.Status(), Sources: s.Engine.Sources.Status(set.SourceEnabled),
-		Services: []serviceView{}, Alerts: []alertView{}, About: s.about(),
+		Services: []serviceView{}, Alerts: []alertView{}, Phone: s.viewPhone(d, r), About: s.about(d),
 	}
 	s.Store.View(func(st *model.State) {
 		sets := map[string]links.Set{}
@@ -287,12 +290,12 @@ func (s *Server) settings(set *model.Settings, st *model.State) settingsView {
 	return v
 }
 
-func (s *Server) about() aboutView {
+func (s *Server) about(d *door) aboutView {
 	v := aboutView{
 		Version: s.Version, Protection: s.Protection, Catalog: s.Catalog.Size(), Generated: s.Catalog.Generated(),
-		Origins: s.Catalog.Origins(), Password: s.Password != "", Quit: s.Quit != nil,
+		Origins: s.Catalog.Origins(), Password: d.sessions != nil, Quit: s.Quit != nil && !d.phone,
 	}
-	if s.Autostart != nil && s.Autostart.Available() {
+	if s.Autostart != nil && s.Autostart.Available() && !d.phone {
 		on := s.Autostart.Enabled()
 		v.Autostart = &on
 	}

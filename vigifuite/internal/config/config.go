@@ -139,6 +139,12 @@ func (c Config) Hosts() []string {
 	return append([]string{strings.ToLower(c.Host)}, c.AllowedHosts...)
 }
 
+// PhoneAccess indique si l'accès depuis un téléphone se règle dans l'interface. Un
+// conteneur, ou un serveur déjà ouvert au réseau, dépend de sa configuration.
+func (c Config) PhoneAccess() bool {
+	return !c.Managed && c.Password == "" && loopback(c.Host)
+}
+
 func loopback(host string) bool {
 	if host == "localhost" {
 		return true

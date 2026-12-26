@@ -1,22 +1,37 @@
 package server
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
-	"crypto/subtle"
+	"crypto/sha256"
 	"encoding/base64"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
 	"strings"
 	"sync"
 	"time"
+
+	"vigifuite/internal/model"
+	"vigifuite/internal/store"
 )
 
+// door est une entrée de l'application : l'interface habituelle, ou l'accès depuis
+// un téléphone, qui a son propre port.
+type door struct {
+	phone    bool
+	host     func(*http.Request) bool // le nom demandé désigne-t-il cet appareil ?
+	refusal  string                   // sinon, ce qu'il faut faire
+	sessions *sessions                // nil : entrée libre
+	help     string                   // où trouver le mot de passe
+}
+
 // protect applique les protections communes à toutes les requêtes. L'interface
-// n'est destinée qu'à cette machine, mais n'importe quel site ouvert dans le
+// n'est destinée qu'à l'utilisateur, mais n'importe quel site ouvert dans son
 // navigateur peut tenter de l'appeler : ces contrôles l'en empêchent.
-func (s *Server) protect(next http.Handler) http.Handler {
+func (s *Server) protect(d *door, next http.Handler) http.Handler {
 	cross := http.NewCrossOriginProtection()
 	cross.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		fail(w, http.StatusForbidden, "requête refusée : elle provient d'un autre site")
@@ -41,8 +56,8 @@ func (s *Server) protect(next http.Handler) http.Handler {
 		// Le nom demandé doit être celui de cette machine. Sans ce contrôle, un
 		// site malveillant pourrait faire pointer son propre nom vers elle (« DNS
 		// rebinding ») et lire les données comme s'il était l'interface.
-		if !s.allowedHost(r.Host) {
-			http.Error(w, "Accès refusé : ce nom d'hôte n'est pas autorisé. Pour ouvrir VigiFuite depuis un autre appareil, définissez VIGIFUITE_ALLOWED_HOSTS et VIGIFUITE_PASSWORD.", http.StatusForbidden)
+		if !d.host(r) {
+			http.Error(w, "Accès refusé : "+d.refusal, http.StatusForbidden)
 			return
 		}
 		if site := r.Header.Get("Sec-Fetch-Site"); strings.HasPrefix(r.URL.Path, "/api/") && site != "" && site != "same-origin" && site != "none" {
@@ -53,24 +68,44 @@ func (s *Server) protect(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) allowedHost(host string) bool {
-	name := strings.ToLower(host)
-	if h, _, err := net.SplitHostPort(name); err == nil {
-		name = h
-	}
-	name = strings.TrimSuffix(strings.Trim(name, "[]"), ".")
-	if name == "localhost" {
-		return true
-	}
-	if ip, err := netip.ParseAddr(name); err == nil && ip.IsLoopback() {
+// allowedHost accepte les noms de cette machine, et ceux de la configuration.
+func (s *Server) allowedHost(r *http.Request) bool {
+	name := hostname(r.Host)
+	if loopback(name) {
 		return true
 	}
 	for _, h := range s.Hosts {
-		if name == h || strings.EqualFold(host, h) {
+		if name == h || strings.EqualFold(r.Host, h) {
 			return true
 		}
 	}
 	return false
+}
+
+// sameAddress vérifie que le visiteur demande l'adresse à laquelle il est arrivé.
+func sameAddress(r *http.Request) bool {
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+	asked, err := netip.ParseAddrPort(r.Host)
+	return ok && err == nil && asked.Addr() == local.AddrPort().Addr().Unmap() && int(asked.Port()) == local.Port
+}
+
+// hostname isole le nom d'un hôte : « [::1]:8787 » devient « ::1 ».
+func hostname(host string) string {
+	name := strings.ToLower(host)
+	if h, _, err := net.SplitHostPort(name); err == nil {
+		name = h
+	}
+	return strings.TrimSuffix(strings.Trim(name, "[]"), ".")
+}
+
+func loopback(name string) bool {
+	ip, err := netip.ParseAddr(name)
+	return name == "localhost" || err == nil && ip.IsLoopback()
+}
+
+// secure indique si le navigateur est en HTTPS, grâce à un serveur mandataire.
+func secure(r *http.Request) bool {
+	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 }
 
 const (
@@ -78,75 +113,81 @@ const (
 	sessionTTL = 30 * 24 * time.Hour
 )
 
-// sessions gère l'accès par mot de passe, facultatif.
+// sessions gère l'accès par mot de passe. Les appareils connectés sont enregistrés
+// dans le coffre : un téléphone le reste quand l'ordinateur redémarre.
 type sessions struct {
-	password string
+	store *store.Store
+	check func(password string) bool
+	key   func() []byte // change avec le mot de passe, ce qui déconnecte tout le monde
 
 	mu     sync.Mutex
-	open   map[string]time.Time // jeton → expiration
 	failed int
 	wait   time.Time // pas de nouvel essai avant
 }
 
-func (a *sessions) required() bool { return a.password != "" }
+// id est ce qui est enregistré d'un jeton : on ne peut pas en déduire le jeton.
+func (a *sessions) id(token string) string {
+	h := hmac.New(sha256.New, a.key())
+	h.Write([]byte(token))
+	return base64.RawURLEncoding.EncodeToString(h.Sum(nil))
+}
 
 func (a *sessions) valid(r *http.Request) bool {
-	if !a.required() {
-		return true
-	}
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return false
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	until, ok := a.open[c.Value]
-	return ok && time.Now().Before(until)
+	id := a.id(c.Value)
+	var until time.Time
+	a.store.View(func(st *model.State) { until = st.Sessions[id] })
+	return time.Now().Before(until)
 }
 
 // login ouvre une session. Après cinq erreurs, chaque nouvel essai doit attendre
 // de plus en plus longtemps.
-func (a *sessions) login(password string) (token string, retry time.Duration) {
+func (a *sessions) login(password string) (token string, retry time.Duration, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := time.Now()
 	if now.Before(a.wait) {
-		return "", a.wait.Sub(now)
+		return "", a.wait.Sub(now), nil
 	}
-	if subtle.ConstantTimeCompare([]byte(password), []byte(a.password)) != 1 {
+	if !a.check(password) {
 		if a.failed++; a.failed >= 5 {
 			a.wait = now.Add(min(time.Duration(1<<min(a.failed-5, 10))*5*time.Second, 15*time.Minute))
 		}
-		return "", 0
+		return "", 0, nil
 	}
 	a.failed = 0
 	raw := make([]byte, 32)
 	_, _ = rand.Read(raw)
 	token = base64.RawURLEncoding.EncodeToString(raw)
-	if a.open == nil {
-		a.open = map[string]time.Time{}
-	}
-	for t, until := range a.open {
-		if now.After(until) {
-			delete(a.open, t)
+	id := a.id(token)
+	return token, 0, a.store.Update(func(st *model.State) error {
+		maps.DeleteFunc(st.Sessions, func(_ string, until time.Time) bool { return now.After(until) })
+		if st.Sessions == nil {
+			st.Sessions = map[string]time.Time{}
 		}
-	}
-	a.open[token] = now.Add(sessionTTL)
-	return token, 0
+		st.Sessions[id] = now.Add(sessionTTL).UTC().Truncate(time.Second)
+		return nil
+	})
 }
 
-func (a *sessions) logout(r *http.Request) {
-	if c, err := r.Cookie(cookieName); err == nil {
-		a.mu.Lock()
-		delete(a.open, c.Value)
-		a.mu.Unlock()
+func (a *sessions) logout(r *http.Request) error {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return nil
 	}
+	id := a.id(c.Value)
+	return a.store.Update(func(st *model.State) error {
+		delete(st.Sessions, id)
+		return nil
+	})
 }
 
 func sessionCookie(r *http.Request, token string) *http.Cookie {
 	c := &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(sessionTTL.Seconds())}
-	// Derrière un proxy HTTPS, le cookie ne doit pas circuler en clair.
-	c.Secure = r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+	c.Secure = secure(r) // le cookie ne doit alors jamais circuler en clair
 	if token == "" {
 		c.MaxAge = -1
 	}

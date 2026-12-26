@@ -54,7 +54,8 @@ function menu() {
 
 function draw() {
   patch(document.getElementById('menu'), menu());
-  patch(document.getElementById('avis'), app.offline && app.state && !app.stopped && h('p', { class: 'wrap' }, mark('off'), 'VigiFuite ne répond plus : ces informations ne sont plus à jour. Relancez l’application.'));
+  patch(document.getElementById('avis'), app.offline && app.state && !app.stopped && h('p', { class: 'wrap' }, mark('off'),
+    `VigiFuite ne répond plus : ces informations ne sont plus à jour. ${app.state.phone.here ? 'Vérifiez que l’ordinateur est allumé et que ce téléphone est connecté à la même box.' : 'Relancez l’application.'}`));
   patch(document.getElementById('contenu'), screen());
   const name = app.stopped ? 'Arrêté' : app.locked ? 'Connexion' : ROUTES.find(([pattern]) => pattern.test(path()))?.[2] ?? 'Page introuvable';
   const open = app.state && !app.locked ? openAlerts().length : 0;

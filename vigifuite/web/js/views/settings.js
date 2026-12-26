@@ -1,10 +1,11 @@
-// Réglages : surveillance, notifications, clé facultative, application.
+// Réglages : surveillance, notifications, téléphone, clé facultative, application.
 
 import { app, call, forget } from '../api.js';
 import * as browser from '../browser.js';
 import { h } from '../dom.js';
 import { ago, day, duration, number, plural, span } from '../text.js';
 import { badge, busy, button, confirm, field, out, render, run, send, title, toast, toggle } from '../ui.js';
+import { phone } from './phone.js';
 
 const save = (key, body, success) => send(key, 'PATCH', 'settings', body, success);
 const locked = (id) => app.state.settings.locked.includes(id);
@@ -12,10 +13,10 @@ const imposed = () => h('p', { class: 'note' }, 'Réglage fixé par une variable
 
 export function settings() {
   return h('div', { class: 'wrap page settings' }, title('Réglages'),
-    monitoring(), notifications(), hibp(), application(), about());
+    monitoring(), notifications(), section('telephone', 'Téléphone', phone()), hibp(), application(), about());
 }
 
-const section = (id, name, ...content) => h('section', { class: 'block', 'aria-labelledby': id, 'data-key': id }, h('h2', { id }, name), content);
+const section = (id, name, ...content) => h('section', { class: 'block', 'aria-labelledby': id, 'data-key': id }, h('h2', { id, tabindex: '-1' }, name), content);
 
 // --- Surveillance ---
 
@@ -198,7 +199,7 @@ const PROTECTION = {
 };
 
 function application() {
-  const { about: a, services } = app.state;
+  const { about: a, phone: p, services } = app.state;
   return section('application', 'Application',
     a.autostart !== undefined && toggle({ id: 'demarrage', label: 'Lancer VigiFuite au démarrage de l’ordinateur', help: 'Recommandé : la surveillance ne fonctionne que si VigiFuite est lancé.', checked: a.autostart, disabled: busy('autostart'), onchange: (enabled) => send('autostart', 'PUT', 'autostart', { enabled }) }),
     h('p', null, PROTECTION[a.protection]),
@@ -206,7 +207,7 @@ function application() {
       h('a', { class: 'button quiet', href: '/api/log', download: '' }, 'Télécharger le journal'),
       a.password && button('Se déconnecter', { class: 'button quiet', onclick: async () => { await call('POST', 'logout').catch((e) => toast(e.message, true)); forget(); app.locked = true; render(); } }),
       a.quit && button('Arrêter VigiFuite', { class: 'button quiet', onclick: quit }),
-      button('Effacer toutes mes données', { class: 'button quiet danger-text', onclick: () => erase(services.length) })));
+      !p.here && button('Effacer toutes mes données', { class: 'button quiet danger-text', onclick: () => erase(services.length) })));
 }
 
 async function quit() {

@@ -372,6 +372,7 @@ func (s *Server) reset(w http.ResponseWriter, _ *http.Request) {
 		unsaved(w, err)
 		return
 	}
+	s.phone.close()
 	slog.Info("données effacées à la demande de l'utilisateur")
 	s.Engine.SourcesChanged()
 	w.WriteHeader(http.StatusNoContent)

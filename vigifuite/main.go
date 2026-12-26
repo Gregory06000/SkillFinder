@@ -198,7 +198,7 @@ func launch(ctx context.Context, conf config.Config) (err error) {
 	ui := &server.Server{
 		Store: data, Engine: engine, Catalog: known, Links: links.NewChecker(agent(), false), Web: pages,
 		Version: versionName(), Protection: safe.Protection(), Locked: conf.Overrides.Locked,
-		Hosts: conf.Hosts(), Password: conf.Password, Log: journal.Content,
+		Hosts: conf.Hosts(), Password: conf.Password, PhoneAccess: conf.PhoneAccess(), Log: journal.Content,
 	}
 	if !conf.Managed {
 		ui.Quit = cancel
@@ -207,6 +207,8 @@ func launch(ctx context.Context, conf config.Config) (err error) {
 	srv := &http.Server{Handler: ui.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(listener) }()
+	ui.Resume()
+	defer ui.Close()
 
 	slog.Info("VigiFuite est prêt", "version", versionName(), "adresse", url, "protection", safe.Protection())
 	if conf.Managed && conf.Password == "" && conf.Host != "127.0.0.1" {

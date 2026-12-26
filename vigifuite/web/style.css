@@ -42,7 +42,7 @@ ul, ol { padding: 0; list-style: none; }
 h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.05; letter-spacing: -.015em; font-weight: 700; text-wrap: balance; }
 h2 { font-size: clamp(1.35rem, 2.6vw, 1.7rem); line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
 h3 { font-size: 1.12rem; line-height: 1.25; font-weight: 700; }
-h1:focus { outline: none; }
+h1:focus, h2:focus { outline: none; }
 a { color: var(--link); text-underline-offset: .18em; }
 p { max-width: 68ch; }
 img, svg { display: block; }
@@ -337,6 +337,12 @@ dt { font-size: .9rem; color: var(--soft); }
 .channel summary strong { flex: 1; }
 .howto { display: grid; gap: 16px; list-style: decimal; padding-left: 22px; }
 .howto form { margin-block: 10px; }
+.hints { display: grid; gap: 8px; padding-left: 22px; list-style: disc; }
+.hints select { margin-top: 6px; }
+.pairing { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 16px 28px; align-items: center; padding: 20px; border-radius: 14px; background: var(--card); }
+.pairing img { width: 224px; height: 224px; border-radius: 10px; }
+.pairing .small { grid-column: 1 / -1; }
+@media (max-width: 620px) { .pairing { grid-template-columns: minmax(0, 1fr); } }
 .verdict { display: flex; gap: 18px; padding: 20px; border-radius: 14px; background: var(--card); }
 .verdict .mark { width: 48px; height: 48px; }
 .verdict > div { display: grid; gap: 6px; }

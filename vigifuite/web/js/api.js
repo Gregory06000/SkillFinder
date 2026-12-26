@@ -4,6 +4,7 @@ export const app = {
   state: null,    // dernières données reçues
   offline: false, // l'application ne répond plus
   locked: false,  // mot de passe d'accès demandé
+  hint: '',       // où le trouver
 };
 
 let tag = '';
@@ -35,6 +36,7 @@ export async function refresh() {
     const res = await fetch('/api/state', { cache: 'no-store', headers: tag ? { 'If-None-Match': tag } : {} });
     app.offline = false;
     app.locked = res.status === 401;
+    if (app.locked) app.hint = (await res.json()).error;
     if (res.ok) {
       tag = res.headers.get('ETag') ?? '';
       app.state = await res.json();
