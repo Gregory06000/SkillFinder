@@ -45,7 +45,8 @@ flowchart LR
 | `notify` | Rédaction et envoi des messages, canal par canal |
 | `catalog`, `links` | Catalogue de liens embarqué ; choix et vérification des liens |
 | `transfer`, `domain`, `text` | Export de la liste ; noms de domaine ; textes |
-| `server` | API locale et protections de l'interface |
+| `server` | API locale, protections de l'interface, accès depuis un téléphone |
+| `lan`, `qr` | Écoute du réseau local ; dessin du code à scanner |
 | `config`, `desktop`, `logs` | Options ; intégration au système ; journal |
 
 L'interface, dans `web/`, est écrite en modules JavaScript sans étape de construction. `web/js/dom.js` met la page à jour, et chaque écran a son fichier dans `web/js/views/`.
@@ -123,7 +124,7 @@ Les messages sont enregistrés avant d'être envoyés : un arrêt de l'ordinate
 
 ## Le catalogue de liens
 
-`tools/gencatalog` réunit quatre bases en un fichier embarqué, `internal/catalog/data/catalog.json.gz` : JustDeleteMe pour la suppression de compte, 2FA Directory pour la double authentification, Apple Password Manager Resources pour les mots de passe, et un complément pour les services français (`tools/gencatalog/complement_fr.json`). Ce complément ne contient que des pages officielles, contrôlées chaque lundi sur GitHub par `tools/checklinks`.
+`tools/gencatalog` réunit quatre bases en un fichier embarqué, `internal/catalog/data/catalog.json.gz` : JustDeleteMe pour la suppression de compte, 2FA Directory pour la double authentification, Apple Password Manager Resources pour les mots de passe, et un complément pour les services français (`tools/gencatalog/complement_fr.json`). Ce complément ne contient que des pages officielles, contrôlées chaque lundi sur GitHub par `tools/checklinks`.
 
 Pour chaque action, l'interface propose le premier lien disponible :
 
@@ -133,6 +134,17 @@ Pour chaque action, l'interface propose le premier lien disponible :
 4. l'accueil du site.
 
 Quand une double authentification manque dans les bases, l'interface écrit « non recensée », et non « indisponible » : l'absence d'information n'est pas une information.
+
+## L'accès depuis un téléphone
+
+L'interface habituelle n'écoute que `127.0.0.1` et ne demande pas de mot de passe. Le téléphone passe par une seconde entrée (`door`, dans `internal/server/guard.go`), avec son propre port, son mot de passe et des droits réduits. Ouvrir ou fermer l'une ne change donc rien pour l'autre.
+
+- `lan` n'accepte que les connexions d'un réseau local, en IPv4. Une adresse IPv6 est souvent joignable depuis Internet.
+- Le nom demandé par le navigateur doit être l'adresse à laquelle il est arrivé. Un site malveillant qui ferait pointer son propre nom vers l'ordinateur est refusé.
+- Le port est enregistré : l'adresse ajoutée à l'écran d'accueil du téléphone reste valable après un redémarrage. Les appareils connectés le sont aussi, sous forme d'empreintes.
+- Le code à scanner est dessiné par `qr`, écrit pour le projet afin de ne dépendre d'aucune bibliothèque. Ses tests le comparent au résultat d'un générateur de référence.
+
+Cette entrée n'existe pas dans un conteneur, ni quand `VIGIFUITE_PASSWORD` est défini : c'est alors l'interface elle-même qui s'ouvre au réseau (`Config.PhoneAccess`).
 
 ## Format des données
 

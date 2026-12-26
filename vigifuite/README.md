@@ -11,9 +11,10 @@ Gratuit, sans compte à créer, sans clé à acheter. Logiciel libre sous licenc
 *Les services de ces captures sont inventés.*
 
 - [Ce que fait VigiFuite](#ce-que-fait-vigifuite)
-- [Installer](#installer) : [Windows](#windows), [macOS](#macos), [Linux](#linux), [Docker](#docker)
+- [Installer](#installer) : [Windows](#windows), [macOS](#macos), [Linux](#linux), [Docker](#docker)
 - [Premiers pas](#premiers-pas)
 - [Être prévenu](#être-prévenu)
+- [Sur votre téléphone](#sur-votre-téléphone)
 - [Importer, sauvegarder ou partager votre liste](#importer-sauvegarder-ou-partager-votre-liste)
 - [Rechercher vos adresses e-mail](#rechercher-vos-adresses-e-mail-facultatif) (facultatif)
 - [Votre vie privée](#votre-vie-privée)
@@ -29,6 +30,7 @@ Gratuit, sans compte à créer, sans clé à acheter. Logiciel libre sous licenc
 - **Il vous prévient une seule fois par fuite**, par une notification de l'ordinateur, Discord, Slack, Telegram ou e-mail. Vous voyez la date, les données touchées, la gravité et la fiabilité de l'information.
 - **Il vous dit quoi faire**, avec une liste d'étapes à cocher adaptée aux données volées : changer le mot de passe, activer la double authentification, faire opposition sur une carte…
 - **Il ouvre la bonne page.** Pour plus de 4 000 services, il connaît au moins un lien direct : changer le mot de passe, activer la double authentification ou supprimer le compte. À défaut, il ouvre l'accueil du site.
+- **Il s'ouvre aussi sur votre téléphone**, quand vous êtes chez vous : il suffit de scanner un code.
 - **Il explique**, avec des fiches courtes et sans jargon : que faire après une fuite, un compte piraté, un message suspect, une usurpation d'identité…
 
 ![Le détail d'une alerte : les étapes à gauche, ce que l'on sait à droite](docs/images/alerte.png)
@@ -150,7 +152,7 @@ Sur la page d'un service, vous pouvez aussi :
 - vérifier que les liens fonctionnent toujours, avec **Vérifier ces liens** ;
 - remplacer un lien par le vôtre, dans **Corriger les liens d'action**.
 
-![La page Services : l'état de chaque service et ses trois liens d'action](docs/images/services.png)
+![La page Services : l'état de chaque service et ses trois liens d'action](docs/images/services.png)
 
 ## Être prévenu
 
@@ -171,6 +173,26 @@ Vous pouvez aussi :
 - activer les **messages discrets**, qui annoncent une fuite sans nommer le service.
 
 Les messages ne contiennent jamais votre adresse e-mail ni aucun mot de passe. Si un envoi échoue, VigiFuite réessaie pendant environ une journée.
+
+## Sur votre téléphone
+
+Il n'y a pas d'application à installer : VigiFuite reste sur votre ordinateur, et votre téléphone s'y connecte.
+
+**Pour recevoir les alertes, où que vous soyez**, activez Telegram, Discord, Slack ou l'e-mail, comme indiqué [plus haut](#être-prévenu).
+
+**Pour ouvrir VigiFuite, chez vous** :
+
+1. Sur l'ordinateur, dans **Réglages**, partie **Téléphone**, choisissez un mot de passe et cliquez sur **Ouvrir sur mon téléphone**. Si l'ordinateur demande d'autoriser VigiFuite à communiquer sur le réseau, acceptez.
+2. Connectez le téléphone au Wi-Fi de la même box, scannez le code avec son appareil photo et saisissez le mot de passe.
+3. Pour retrouver VigiFuite facilement, ajoutez la page à l'écran d'accueil : bouton **Partager** sur iPhone, menu **⋮** de Chrome sur Android.
+
+![Le code à scanner dans les réglages, et le tableau de bord sur le téléphone](docs/images/telephone.png)
+
+L'ordinateur doit être allumé, avec VigiFuite lancé. Le téléphone reste connecté 30 jours, puis redemande le mot de passe. Pour le déconnecter plus tôt, changez le mot de passe ou cliquez sur **Fermer cet accès**.
+
+Cet accès n'est joignable que depuis votre réseau, mais la connexion n'est pas chiffrée : ne l'ouvrez pas sur un Wi-Fi public.
+
+Avec Docker ou sur un NAS, suivez plutôt la partie [Serveur domestique ou NAS](#serveur-domestique-ou-nas).
 
 ## Importer, sauvegarder ou partager votre liste
 
@@ -234,7 +256,7 @@ Sur un appareil toujours allumé, VigiFuite surveille même quand votre ordinate
    ```
 
 3. Dans `docker-compose.yml`, remplacez `"127.0.0.1:8787:8787"` par `"8787:8787"`.
-4. Lancez `docker compose up -d`, puis ouvrez `http://nas.local:8787` depuis un autre appareil.
+4. Lancez `docker compose up -d`, puis ouvrez `http://nas.local:8787` depuis un autre appareil. Une fois l'interface ouverte à cette adresse, la partie **Téléphone** des réglages affiche un code à scanner.
 
 N'exposez pas VigiFuite directement sur Internet : la connexion n'est pas chiffrée. Pour un accès à distance, passez par le VPN de votre box, ou par un serveur mandataire (« reverse proxy ») en HTTPS.
 
@@ -300,6 +322,22 @@ Sur certains PC sous Windows 11, la protection « Smart App Control » refuse 
 </details>
 
 <details>
+<summary><strong>La page ne s'ouvre pas sur mon téléphone</strong></summary>
+
+- Le téléphone doit utiliser le Wi-Fi de la même box que l'ordinateur, et non ses données mobiles ou un réseau « invité ». Coupez les VPN des deux appareils.
+- L'ordinateur doit être allumé et sorti de veille, avec VigiFuite lancé.
+- Si le navigateur du téléphone demande l'accès au réseau local, acceptez.
+- Si la page s'ouvrait avant, l'adresse de l'ordinateur a pu changer : scannez de nouveau le code dans **Réglages**, partie **Téléphone**. Pour l'éviter, attribuez une adresse fixe à l'ordinateur dans les réglages de votre box (« bail DHCP statique »).
+
+Si rien n'y fait, le pare-feu de l'ordinateur bloque sans doute la connexion :
+
+- Windows : dans **Sécurité Windows**, ouvrez **Pare-feu et protection du réseau**, puis **Autoriser une application via le pare-feu**, et cochez VigiFuite ([aide de Microsoft](https://support.microsoft.com/fr-FR/Windows/Security/Firewall/risks-of-allowing-apps-through-windows-firewall)). Dans **Paramètres**, **Réseau et Internet**, votre réseau doit être de type **Réseau privé** ([aide de Microsoft](https://support.microsoft.com/fr-fr/windows/experience/connectivity-networking/essential-network-settings-and-tasks-in-windows)).
+- macOS : dans **Réglages Système**, ouvrez **Réseau**, puis **Coupe-feu**. S'il est activé, cliquez sur **Options** et autorisez les connexions vers VigiFuite.
+- Linux : autorisez le port affiché dans l'adresse, par exemple avec `sudo ufw allow from 192.168.0.0/16 to any port 8800 proto tcp`.
+
+</details>
+
+<details>
 <summary><strong>« Aucune nouvelle des sources »</strong></summary>
 
 Aucune source n'a répondu depuis plus de 24 heures. Vérifiez votre connexion, puis regardez la cause affichée sous chaque source, dans **Réglages**. Si une seule source est en panne, les autres prennent le relais et VigiFuite réessaie de lui-même.
@@ -318,7 +356,7 @@ Certaines sources ne publient que leurs dernières fuites. Après une longue abs
 <details>
 <summary><strong>« Accès refusé : ce nom d'hôte n'est pas autorisé »</strong></summary>
 
-Vous ouvrez VigiFuite depuis un autre appareil. Suivez la partie [Serveur domestique ou NAS](#serveur-domestique-ou-nas) et vérifiez que `VIGIFUITE_ALLOWED_HOSTS` contient exactement le nom tapé dans le navigateur.
+Vous ouvrez depuis un autre appareil un VigiFuite installé avec Docker ou sur un serveur. Suivez la partie [Serveur domestique ou NAS](#serveur-domestique-ou-nas) et vérifiez que `VIGIFUITE_ALLOWED_HOSTS` contient exactement le nom tapé dans le navigateur.
 
 </details>
 

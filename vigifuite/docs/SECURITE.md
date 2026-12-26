@@ -8,7 +8,7 @@ Tout se trouve dans un seul dossier, sur votre appareil ([où le trouver](../REA
 
 | Fichier | Contenu | Chiffré |
 | --- | --- | --- |
-| `coffre.json`, `coffre.json.bak` | Services, adresses e-mail, clés, réglages et alertes, puis leur copie de secours | Oui |
+| `coffre.json`, `coffre.json.bak` | Services, adresses e-mail, clés, réglages, alertes et appareils connectés, puis leur copie de secours | Oui |
 | `coffre.cle` | La clé du coffre | Sous Windows seulement |
 | `cache/` | Les listes publiques de fuites | Non, elles sont publiques |
 | `journal.txt`, `journal.txt.ancien` | L'activité de VigiFuite, sans e-mail, ni clé, ni nom de service | Non |
@@ -44,7 +44,17 @@ L'import d'un export de gestionnaire de mots de passe est lu dans votre navigate
 - Elle n'écoute que votre appareil (`127.0.0.1`), sauf si vous en décidez autrement. Dans ce cas, un mot de passe d'accès est obligatoire.
 - Un site web malveillant ouvert dans le même navigateur ne peut pas la piloter : les requêtes venues d'un autre site sont refusées, de même que tout nom d'hôte non autorisé (protection contre le *DNS rebinding*).
 - Une politique de contenu stricte (CSP) interdit tout script extérieur. L'interface ne charge rien sur Internet.
-- Après cinq mots de passe d'accès erronés, l'attente entre deux essais augmente, jusqu'à 15 minutes.
+- Après cinq mots de passe d'accès erronés, l'attente entre deux essais augmente, jusqu'à 15 minutes.
+
+### L'accès depuis un téléphone
+
+Il est fermé tant que vous ne l'ouvrez pas dans les réglages. Il a son propre port : l'interface habituelle reste réservée à l'ordinateur.
+
+- **Un mot de passe est toujours demandé.** VigiFuite n'en garde qu'une empreinte, dans le coffre (PBKDF2-SHA256, 600 000 itérations).
+- **Internet n'y entre pas.** Seules les adresses d'un réseau local peuvent s'y connecter, même si votre box redirige ce port.
+- **Le code à scanner ne contient que l'adresse**, jamais le mot de passe. Il est dessiné sur votre ordinateur, sans service extérieur.
+- **Vous pouvez déconnecter tous les appareils** en changeant le mot de passe ou en fermant l'accès. Sinon, chacun reste connecté 30 jours.
+- **Ses droits sont réduits.** Depuis le téléphone, on ne peut ni changer ce mot de passe, ni effacer toutes les données, ni arrêter VigiFuite.
 
 ## Ce dont VigiFuite ne vous protège pas
 
@@ -52,7 +62,7 @@ L'import d'un export de gestionnaire de mots de passe est lu dans votre navigate
 - **Les autres comptes d'un ordinateur partagé** peuvent ouvrir `http://127.0.0.1:8787` pendant que VigiFuite fonctionne. Si d'autres personnes y ont une session ouverte en même temps que vous, définissez `VIGIFUITE_PASSWORD`.
 - **Sous macOS et Linux, une copie complète du dossier de données** contient la clé à côté du coffre. Si vous le sauvegardez en ligne, utilisez une phrase secrète ou excluez `coffre.cle`. Le chiffrement du disque (FileVault, LUKS) protège en cas de vol de l'ordinateur.
 - **Un export** n'est pas chiffré. Conservez-le comme un document privé.
-- **Sur un réseau local, l'interface n'est pas chiffrée** (HTTP). Quelqu'un qui surveille ce réseau pourrait lire le mot de passe d'accès. Passez par un serveur mandataire en HTTPS si vous n'avez pas confiance dans tous ses utilisateurs.
+- **Sur un réseau local, la connexion n'est pas chiffrée** (HTTP), depuis un téléphone comme vers un serveur domestique. Quelqu'un qui surveille ce réseau pourrait lire vos données et le mot de passe d'accès. Choisissez-en un qui ne sert nulle part ailleurs, et n'ouvrez jamais cet accès sur un Wi-Fi public. Sur un serveur, passez par un serveur mandataire en HTTPS si vous n'avez pas confiance dans tous les utilisateurs du réseau.
 - **Les fuites inconnues.** VigiFuite ne signale que ce que ses sources publient. Une source peut aussi se tromper : la fiabilité de chaque alerte est indiquée.
 
 ## Signaler une faille
