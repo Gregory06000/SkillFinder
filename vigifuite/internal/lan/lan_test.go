@@ -29,7 +29,7 @@ func TestChoixDesAdresses(t *testing.T) {
 	}{
 		"une seule carte":                      {[]card{loop, box}, "192.168.1.20", ips("192.168.1.20")},
 		"celle de la box passe devant":         {[]card{cable, box}, "192.168.1.20", ips("192.168.1.20", "10.0.0.5")},
-		"machines virtuelles écartées":         {[]card{{"docker0", wifi, ips("172.17.0.1")}, {"VirtualBox Host-Only Network", wifi, ips("192.168.56.1")}, {"vEthernet (WSL)", wifi, ips("172.28.0.1")}, box}, "192.168.1.20", ips("192.168.1.20")},
+		"machines virtuelles écartées":         {[]card{{"docker0", wifi, ips("172.17.0.1")}, {"VirtualBox Host-Only Network", wifi, ips("192.168.56.1")}, {"vEthernet (WSL)", wifi, ips("172.28.0.1")}, {"bridge100", wifi, ips("192.168.64.1")}, box}, "192.168.1.20", ips("192.168.1.20")},
 		"commutateur virtuel relié à la box":   {[]card{{"vEthernet (Externe)", wifi, ips("192.168.1.21")}}, "192.168.1.21", ips("192.168.1.21")},
 		"VPN actif : l'adresse de la box":      {[]card{{"utun4", net.FlagUp | net.FlagPointToPoint, ips("10.8.0.2")}, {"ProtonVPN", net.FlagUp, ips("10.2.0.2")}, box}, "10.8.0.2", ips("192.168.1.20")},
 		"carte débranchée":                     {[]card{{"Wi-Fi", net.FlagBroadcast, ips("192.168.1.20")}}, "192.168.1.20", nil},
@@ -124,4 +124,7 @@ func TestEcoute(t *testing.T) {
 		_ = c.Close()
 	}
 	t.Logf("adresses de cette machine : %v", Addresses())
+	if out := outgoing(); out.IsPrivate() && len(Addresses()) == 0 {
+		t.Errorf("aucune adresse proposée, alors que cette machine utilise %v", out)
+	}
 }

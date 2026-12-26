@@ -20,6 +20,9 @@ const secret = "trois petits chats"
 
 func init() { iterations = 1000 } // un calcul lent n'apporte rien aux tests
 
+// direct ignore un éventuel serveur mandataire : le réseau local n'en a pas besoin.
+var direct = &http.Client{Transport: &http.Transport{}}
+
 // device est un téléphone. Il passe par le vrai port, ouvert sur le réseau.
 type device struct {
 	*app
@@ -56,7 +59,7 @@ func (d *device) want(code int, method, path, body string, header ...string) str
 		}
 		r.Header.Set(header[i], header[i+1])
 	}
-	res, err := http.DefaultClient.Do(r)
+	res, err := direct.Do(r)
 	if err != nil {
 		d.Fatal(err)
 	}
@@ -142,6 +145,19 @@ func TestAccesDepuisUnTelephone(t *testing.T) {
 	}
 }
 
+// L'adresse proposée doit vraiment répondre, sous Windows, macOS et Linux.
+func TestAdresseProposee(t *testing.T) {
+	a := withPhone(t)
+	a.want(204, "PUT", "/api/phone", `{"password":"`+secret+`"}`)
+	urls := a.state().Phone.URLs
+	if len(urls) == 0 {
+		t.Skip("cette machine n'est reliée à aucun réseau local")
+	}
+	phone := &device{app: a, url: strings.TrimSuffix(urls[0], "/")}
+	phone.want(204, "POST", "/api/login", `{"password":"`+secret+`"}`)
+	phone.want(200, "GET", "/api/state", "")
+}
+
 // Un site malveillant ouvert sur le téléphone ne doit pas atteindre VigiFuite.
 func TestTelephoneAutresSitesRefuses(t *testing.T) {
 	a := withPhone(t)
@@ -181,7 +197,7 @@ func TestTelephoneApresUnRedemarrage(t *testing.T) {
 	phone.want(204, "POST", "/api/login", `{"password":"un autre mot de passe"}`)
 
 	a.want(204, "DELETE", "/api/phone", "")
-	if _, err := http.Get(phone.url); err == nil {
+	if _, err := direct.Get(phone.url); err == nil {
 		t.Error("l'accès répond encore après sa fermeture")
 	}
 	if a.state().Phone.Open || a.restart(nil).state().Phone.Open {

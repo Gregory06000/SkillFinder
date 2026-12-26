@@ -45,9 +45,10 @@ func near(a net.Addr) bool {
 // Addresses renvoie les adresses de cet appareil sur le réseau local, la plus
 // probable en premier.
 func Addresses() []netip.Addr {
+	out := outgoing()
 	list, err := net.Interfaces()
-	if err != nil {
-		return nil
+	if err != nil && out.IsPrivate() {
+		return []netip.Addr{out} // certains systèmes interdisent de lire la liste
 	}
 	var cards []card
 	for _, i := range list {
@@ -60,7 +61,7 @@ func Addresses() []netip.Addr {
 		}
 		cards = append(cards, c)
 	}
-	return choose(cards, outgoing())
+	return choose(cards, out)
 }
 
 // card est une carte réseau, réelle ou virtuelle.
@@ -72,7 +73,7 @@ type card struct {
 
 // virtual reconnaît les cartes créées par Docker, un VPN ou une machine virtuelle :
 // un téléphone ne peut pas les joindre.
-var virtual = regexp.MustCompile(`(?i)^(docker|podman|br-|veth|virbr|lxc|lxd|cni|flannel|vmnet|vboxnet|tap|tun|wg|zt)|virtualbox|vmware|vethernet|hyper-v`)
+var virtual = regexp.MustCompile(`(?i)^(docker|podman|br-|bridge|veth|virbr|lxc|lxd|cni|flannel|vmnet|vmenet|vnic|vboxnet|tap|tun|wg|zt)|virtualbox|vmware|vethernet|hyper-v`)
 
 func choose(cards []card, out netip.Addr) []netip.Addr {
 	var found []netip.Addr

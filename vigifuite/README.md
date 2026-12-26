@@ -190,7 +190,7 @@ Il n'y a pas d'application à installer : VigiFuite reste sur votre ordinateur,
 
 L'ordinateur doit être allumé, avec VigiFuite lancé. Le téléphone reste connecté 30 jours, puis redemande le mot de passe. Pour le déconnecter plus tôt, changez le mot de passe ou cliquez sur **Fermer cet accès**.
 
-Cet accès n'est joignable que depuis votre réseau, mais la connexion n'est pas chiffrée : ne l'ouvrez pas sur un Wi-Fi public.
+Cet accès n'est joignable que depuis votre réseau. Hors de chez vous, passez par le VPN de votre box. La connexion entre les deux appareils n'est pas chiffrée : n'ouvrez pas cet accès sur un Wi-Fi public.
 
 Avec Docker ou sur un NAS, suivez plutôt la partie [Serveur domestique ou NAS](#serveur-domestique-ou-nas).
 

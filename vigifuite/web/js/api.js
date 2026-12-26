@@ -22,9 +22,9 @@ export async function call(method, path, body) {
   } catch {
     throw new Error('VigiFuite ne répond plus. Vérifiez que l’application est toujours lancée.');
   }
-  if (res.status === 401 && path !== 'login') app.locked = true;
   const type = res.headers.get('Content-Type') ?? '';
   const content = type.includes('json') ? await res.json() : await res.text();
+  if (res.status === 401 && path !== 'login') lock(content.error);
   if (!res.ok) throw new Error(content.error ?? 'Une erreur inattendue est survenue.');
   return content;
 }
@@ -35,8 +35,8 @@ export async function refresh() {
   try {
     const res = await fetch('/api/state', { cache: 'no-store', headers: tag ? { 'If-None-Match': tag } : {} });
     app.offline = false;
-    app.locked = res.status === 401;
-    if (app.locked) app.hint = (await res.json()).error;
+    app.locked = false;
+    if (res.status === 401) lock((await res.json().catch(() => ({}))).error);
     if (res.ok) {
       tag = res.headers.get('ETag') ?? '';
       app.state = await res.json();
@@ -46,6 +46,11 @@ export async function refresh() {
     app.offline = true;
   }
   return before !== [app.offline, app.locked].join();
+}
+
+function lock(hint) {
+  app.locked = true;
+  app.hint = hint ?? '';
 }
 
 /** Oublie les données affichées, après une déconnexion. */

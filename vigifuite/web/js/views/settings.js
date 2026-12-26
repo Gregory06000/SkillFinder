@@ -1,6 +1,6 @@
 // Réglages : surveillance, notifications, téléphone, clé facultative, application.
 
-import { app, call, forget } from '../api.js';
+import { app, call, forget, refresh } from '../api.js';
 import * as browser from '../browser.js';
 import { h } from '../dom.js';
 import { ago, day, duration, number, plural, span } from '../text.js';
@@ -205,7 +205,7 @@ function application() {
     h('p', null, PROTECTION[a.protection]),
     h('div', { class: 'row' },
       h('a', { class: 'button quiet', href: '/api/log', download: '' }, 'Télécharger le journal'),
-      a.password && button('Se déconnecter', { class: 'button quiet', onclick: async () => { await call('POST', 'logout').catch((e) => toast(e.message, true)); forget(); app.locked = true; render(); } }),
+      a.password && button('Se déconnecter', { class: 'button quiet', onclick: async () => { await call('POST', 'logout').catch((e) => toast(e.message, true)); forget(); await refresh(); render(); } }),
       a.quit && button('Arrêter VigiFuite', { class: 'button quiet', onclick: quit }),
       !p.here && button('Effacer toutes mes données', { class: 'button quiet danger-text', onclick: () => erase(services.length) })));
 }
